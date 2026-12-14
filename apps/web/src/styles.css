@@ -1,0 +1,335 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sway-app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Top Floating Chrome */
+.sway-header {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.sway-brand,
+.sway-pill-nav,
+.sway-cta {
+  pointer-events: auto;
+}
+
+.sway-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  transition: color 240ms ease;
+}
+
+.sway-brand-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.sway-brand-text {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sway-brand-text strong {
+  font-weight: 700;
+}
+
+.sway-brand-text span {
+  opacity: 0.72;
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+/* Center Dark Pill Navigation */
+.sway-pill-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 9999px;
+  background: rgba(24, 25, 29, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  max-width: min(760px, calc(100vw - 380px));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sway-pill-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.sway-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.84);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease, transform 150ms ease;
+}
+
+.sway-pill-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sway-pill-btn.is-active {
+  background: #ffffff;
+  color: #16171a;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.sway-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.sway-cta {
+  border: 0;
+  border-radius: 9999px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.sway-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+/* Clipped Hero Layers */
+.sway-layer {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 80px 32px 96px;
+}
+
+.sway-headline {
+  margin: 0;
+  text-align: center;
+  white-space: pre-line;
+  font-size: clamp(46px, 7.6vw, 106px);
+  line-height: 0.94;
+  max-width: min(920px, 88vw);
+  user-select: none;
+}
+
+.sway-footer-meta {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sway-tagline {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.sway-domain {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11.5px;
+  opacity: 0.72;
+}
+
+/* Bottom-right Customise Button & Panel */
+.sway-customise-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 22px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  padding: 9px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4f4f6;
+  background: rgba(24, 25, 29, 0.88);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.sway-customise-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(34, 36, 42, 0.95);
+}
+
+.sway-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 72px;
+  z-index: 45;
+  width: 310px;
+  border-radius: 18px;
+  padding: 18px;
+  background: rgba(22, 23, 27, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sway-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sway-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.sway-control-row {
+  display: flex;
+  justify-content: space-between;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.sway-control input[type="range"] {
+  width: 100%;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.sway-control input[type="text"] {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.sway-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.sway-panel-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.sway-small-btn {
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sway-small-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 900px) {
+  .sway-header {
+    top: 14px;
+    left: 14px;
+    right: 14px;
+  }
+
+  .sway-brand-text span,
+  .sway-cta {
+    display: none;
+  }
+
+  .sway-pill-nav {
+    max-width: calc(100vw - 80px);
+  }
+}

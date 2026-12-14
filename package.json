@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "pnpm --filter @swayline/web dev",
     "dev:koma": "pnpm --filter @swayline/koma dev",
+    "dev:drinks": "pnpm --filter @swayline/drinks dev",
+    "dev:pearl": "pnpm --filter @swayline/pearl dev",
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "pnpm -r typecheck",
     "clean": "pnpm -r exec rm -rf dist .turbo"

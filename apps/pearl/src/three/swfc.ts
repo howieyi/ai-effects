@@ -172,16 +172,26 @@ function gallery() {
     roughness: 0.35,
     emissive: 0x6a8298,
   });
-  const pale = new THREE.Color(0xd9e2ec);
+  const pale = new THREE.Color(0x91aec6);
   const ice = new THREE.Color(0x99edff);
   const amber = new THREE.Color(0xffddaa);
   const half = 27.5;
   box(shell, graphite, 0, 3.75, 0, 55, 0.2, 5.5);
   box(shell, steel, 0, 3.58, 0, 55, 0.16, 2);
-  box(shell, steel, 0, -35.6, 0, 39, 1, 3.9);
+  // Lower sill of the trapezoid, 97F skylight and two tapering sides.
+  box(shell, steel, 0, -35.6, 0, 39, 1, 18);
+  box(shell, graphite, 0, -33.2, 0, 36, 3.8, 8);
+  for (const side of [-1, 1]) {
+    const matrix = new THREE.Matrix4().makeRotationZ(-side * 0.277).scale(new THREE.Vector3(9, 35, 9));
+    shell.append(unit, matrix.setPosition(side * 27.5, -18.5, 0), steel, 1);
+    for (let i = -18; i <= 18; i += 3) {
+      if (side === 1) box(shell, pale, i, -31.2, 0, 0.4, 0.42, 8);
+      box(shell, steel, i, -33.1, side * 3.95, 0.4, 3.8, 0.4);
+    }
+  }
   for (let i = -18; i <= 18; i++) {
-    box(shell, silver, i, -35, 0, 0.1, 0.25, 4);
-    box(shell, graphite, i, -35.07, 0, 0.88, 0.12, 3.55);
+    box(shell, silver, i, -31.2, 0, 0.1, 0.25, 8);
+    box(shell, steel, i, -31.27, 0, 0.88, 0.12, 7.85);
   }
   for (const s of [-1, 1]) {
     box(shell, graphite, s * half, 1.8, 0, 0.25, 4, 6);
@@ -210,17 +220,24 @@ function gallery() {
     box(shell, steel, x + 0.625, -0.08, 0, 0.084, 0.16, 3.42);
     for (const s of [-1, 1]) {
       box(shell, pale, x, -0.026, s * 0.68, 1.238, 0.052, 0.48);
-      box(shell, silver, x, -0.026, s * 2.05, 1.238, 0.052, 0.74);
+      box(shell, steel, x, -0.026, s * 2.05, 1.238, 0.052, 0.74);
       box(shell, graphite, x + 0.625, 1.66, s * 2.5, 0.06, 3.28, 0.12);
       box(shell, silver, x + 0.625, 0.58, s * 2.13, 0.036, 0.87, 0.045);
       box(shell, silver, x + 0.625, 1.01, s * 2.31, 0.041, 0.04, 0.37);
       if (i % 3 === 0) {
-        box(shell, pale, x, 1.72, s * 2.48, 0.21, 3.47, 0.38);
-        beam(shell, v(x, 2.92, s * 2.4), v(x, 3.59, s * 1.54), 0.21, pale);
+        // Slanted glazing supports form the repeating inward taper of the sky corridor.
+        beam(shell, v(x, 0, s * 2.47), v(x, 3.47, s * 1.99), 0.18, pale);
+        beam(shell, v(x, 2.92, s * 2.07), v(x, 3.59, s * 1.54), 0.21, pale);
         box(lamps, amber, x, 3.57, s * 1.35, 0.23, 0.12, 0.23);
       }
     }
     box(shell, steel, x, 3.61, 0, 0.056, 0.1, 5.3);
+    box(shell, graphite, x, 3.52, 0, 1.22, 0.048, 1.94);
+    for (const side of [-1, 1]) {
+      box(shell, steel, x, 1.85, side * 2.49, 1.25, 0.05, 0.08);
+      box(shell, graphite, x, 0.31, side * 2.33, 1.24, 0.12, 0.04);
+      box(lamps, ice, x, 0.01, side * 1.73, 0.14, 0.012, 0.055);
+    }
     box(lamps, white, x, 3.48, 0, 0.042, 0.046, 1.42);
   }
   for (const z of [-1.3, 0, 1.3]) box(panes, ice, 0, -0.046, z, 55, 0.082, z === 0 ? 0.8 : 0.68);
@@ -243,4 +260,8 @@ function gallery() {
     ),
   );
   return { room, lining };
+}
+
+export function canWalkSw(x: number, z: number) {
+  return Math.abs(x) < 26.87 && Math.abs(z) < 1.79;
 }

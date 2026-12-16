@@ -629,3 +629,165 @@ button {
 .expand.isolate {
   right: 116px;
 }
+
+.levels {
+  display: grid;
+  gap: 6px;
+}
+.levels button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff0b;
+  cursor: pointer;
+  font-size: 14px;
+}
+.levels b {
+  color: var(--pearl);
+  width: 42px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.levels button:hover {
+  background: #ffffff1f;
+}
+.levels [aria-pressed="true"] {
+  background: #ff4f9a26;
+  border-color: #ff4f9a99;
+}
+.walk-tips {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 6px 0;
+  color: var(--ink-dim);
+}
+.joystick,
+.plan {
+  position: absolute;
+  user-select: none;
+  background: rgba(11, 19, 34, 0.66);
+  backdrop-filter: blur(9px);
+  border: 1px solid #ffffff44;
+  box-shadow: 0 3px 18px #0002;
+}
+.joystick {
+  bottom: 40px;
+  left: 400px;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: move;
+}
+.immersive .joystick {
+  left: 32px;
+}
+.joystick:before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1px dashed #ffffff4d;
+}
+.joystick span {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f8faffce;
+  box-shadow: 0 3px 12px #0004;
+}
+.joystick:active span {
+  background: var(--pearl);
+}
+.plan {
+  width: 114px;
+  height: 114px;
+  right: 18px;
+  top: 72px;
+  border-radius: 18px;
+  pointer-events: none;
+}
+.plan canvas {
+  width: 112px;
+  height: 112px;
+}
+.plan span {
+  position: absolute;
+  left: 49px;
+  top: 49px;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 50% 79%, 0 100%);
+}
+.plan span:before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: var(--pearl);
+  clip-path: inherit;
+}
+.immersive .plan {
+  display: none;
+}
+@media (max-width: 899px) {
+  .levels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .levels button {
+    display: grid;
+    gap: 2px;
+    font-size: 11px;
+    justify-items: center;
+    padding: 6px 1px;
+  }
+  .levels b {
+    text-align: center;
+    font-size: 13px;
+  }
+  .walk-tips,
+  .walking .panel-head,
+  .walking .angles,
+  .walking .hud-landmark {
+    display: none;
+  }
+  .walking .hud .hud-landmark {
+    display: none;
+  }
+  .walking .plan {
+    transform: scale(0.72);
+    transform-origin: right top;
+    top: 64px;
+    right: 12px;
+  }
+  .walking .joystick {
+    left: 18px;
+    bottom: calc(46vh + 14px);
+  }
+  .walking.immersive .joystick {
+    bottom: 24px;
+  }
+  .walk-detail {
+    padding-top: 6px;
+  }
+  .walk-detail .cta {
+    padding: 8px;
+  }
+}
+@media (max-height: 520px) and (max-width: 899px) {
+  .walking .plan {
+    display: none;
+  }
+  .walking .hud {
+    top: 5px;
+  }
+  .walking .joystick {
+    bottom: 47vh;
+  }
+}

@@ -1,3 +1,4 @@
+import { Walker, type Start } from "./walk";
 import * as THREE from "three";
 import type { ViewMode } from "../data/floors";
 
@@ -36,7 +37,7 @@ const tmp = new THREE.Vector3();
 const dir = new THREE.Vector3();
 
 /**
- * 镜头：外观是绕塔环绕（拖动 / 滚轮 / 双指），观景是原地环顾。
+ * 镜头：外观是绕塔环绕（拖动 / 滚轮 / 双指），观景支持自由行走或原地环顾。
  * 两种模式之间用一段飞行过渡，界面层只给出目标机位。
  */
 export class CameraRig {
@@ -58,7 +59,7 @@ export class CameraRig {
   private minRadius = 260;
   private envelope: ExteriorShot["envelope"];
 
-  private readonly origin = new THREE.Vector3();
+  walker: Walker | null = null;
   private eyeRadius = 20;
   private eyeY = 0;
   private orbit = Math.PI;
@@ -79,6 +80,10 @@ export class CameraRig {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const opts = { signal: this.abort.signal };
+    window.addEventListener("keydown", this.onKey, opts);
+    window.addEventListener("keyup", this.onKey, opts);
+    window.addEventListener("blur", () => this.walker?.stop(), opts);
+    document.addEventListener("visibilitychange", () => this.walker?.stop(), opts);
     canvas.style.touchAction = "none";
     canvas.style.cursor = "grab";
     canvas.addEventListener("pointerdown", this.onDown, opts);
@@ -119,7 +124,7 @@ export class CameraRig {
     const a = this.gOrbit;
     const yaw = Math.atan2(Math.cos(a), -Math.sin(a)) + this.gYawOff;
     const cp = Math.cos(this.gPitch);
-    out.pos.set(Math.cos(a) * this.eyeRadius, this.eyeY, Math.sin(a) * this.eyeRadius).add(this.origin);
+    out.pos.set(Math.cos(a) * this.eyeRadius, this.eyeY, Math.sin(a) * this.eyeRadius);
     out.look.set(
       out.pos.x + Math.sin(yaw) * cp * 40,
       out.pos.y + Math.sin(this.gPitch) * 40,
@@ -139,6 +144,7 @@ export class CameraRig {
 
   /** 外观：把环绕中心、距离和俯仰移到新机位（方位角保持不变） */
   focusExterior(shot: ExteriorShot, snap = false): void {
+    this.walker = null;
     this.idle = 0;
     if (shot.theta !== undefined) this.gTheta = shot.theta;
     this.gTarget.copy(shot.target);
@@ -155,19 +161,19 @@ export class CameraRig {
   }
 
   /** 观景：设置站位与初始朝向 */
-  setInterior(shot: InteriorShot, snap: boolean, x = 0, z = 0, yawOffset = 0): void {
-    this.origin.set(x, 0, z);
+  setInterior(shot: InteriorShot, snap: boolean): void {
+    this.walker = null;
     this.eyeRadius = shot.radius;
     this.eyeY = shot.y;
     this.gOrbit = shot.orbit;
     this.gPitch = shot.pitch;
     this.gFov = shot.fov;
-    this.gYawOff = yawOffset;
+    this.gYawOff = 0;
     if (snap) {
       this.orbit = this.gOrbit;
       this.pitch = this.gPitch;
       this.fov = this.gFov;
-      this.yawOff = yawOffset;
+      this.yawOff = 0;
     }
   }
 
@@ -179,10 +185,23 @@ export class CameraRig {
     this.gPhi = 1.41;
   }
 
-  moveEye(orbit: number, x: number, z: number): void {
-    this.gOrbit = orbit;
-    this.origin.set(x, 0, z);
+  walk(walker: Walker, start: Start): void {
+    this.fly = null;
+    this.mode = "interior";
+    this.walker = walker;
+    this.gYawOff = start[2];
+    this.gPitch = start[3];
+    this.gFov = 76;
+    this.snap();
   }
+
+  private readonly onKey = (event: KeyboardEvent) => {
+    if (!this.walker) return;
+    const down = event.type === "keydown";
+    if (down && (event.ctrlKey || event.metaKey || event.altKey || event.target instanceof HTMLInputElement))
+      return;
+    if (this.walker.key(event.code, down)) event.preventDefault();
+  };
 
   enter(duration: number): void {
     this.mode = "interior";
@@ -267,14 +286,17 @@ export class CameraRig {
     } else {
       if (this.spin !== 0 && this.idle > 1.5 && !this.reducedMotion) this.gOrbit += this.spin * dt;
       this.orbit = damp(this.orbit, this.gOrbit, 6, dt);
+      if (this.walker) this.gYawOff += this.walker.turn(dt);
       this.yawOff = damp(this.yawOff, this.gYawOff, 9, dt);
       this.pitch = damp(this.pitch, this.gPitch, 9, dt);
       this.fov = damp(this.fov, this.gFov, 6, dt);
-      const yaw = Math.atan2(Math.cos(this.orbit), -Math.sin(this.orbit)) + this.yawOff;
+      this.walker?.step(dt, this.yawOff);
+      const yaw = this.walker
+        ? this.walker.place(cam.position, this.pitch)
+        : Math.atan2(Math.cos(this.orbit), -Math.sin(this.orbit)) + this.yawOff;
       const cp = Math.cos(this.pitch);
-      cam.position
-        .set(Math.cos(this.orbit) * this.eyeRadius, this.eyeY, Math.sin(this.orbit) * this.eyeRadius)
-        .add(this.origin);
+      if (!this.walker)
+        cam.position.set(Math.cos(this.orbit) * this.eyeRadius, this.eyeY, Math.sin(this.orbit) * this.eyeRadius);
       tmp.set(
         cam.position.x + Math.sin(yaw) * cp * 40,
         cam.position.y + Math.sin(this.pitch) * 40,

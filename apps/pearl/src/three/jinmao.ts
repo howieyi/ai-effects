@@ -151,13 +151,12 @@ function gallery(room: THREE.Group) {
     strip = new MeshBuilder();
   const tile = new THREE.Color("#d7c6ae"),
     oak = new THREE.Color("#74422e");
-  const ink = new THREE.Color("#201920"),
-    vermilion = new THREE.Color("#a23823");
+  const vermilion = new THREE.Color("#a23823");
   const pane = new MeshBuilder();
   // 观景廊石材拼花，窗边与中庭各设一道栏杆。
   band(plaster, tile, 20.7, 0, 7, 0);
   band(plaster, dark, 7, -0.45, 7, 0);
-  band(plaster, tile, 0, 4.95, 20.7, 4.95);
+  band(plaster, tile, 20.7, 4.95, 0, 4.95);
   for (const r of [7.2, 9, 13, 17.9, 19.7]) {
     band(metal, bronze, r + 0.09, 0.012, r, 0.012);
     band(plaster, dark, r + 0.25, 0.01, r + 0.12, 0.01);
@@ -220,24 +219,15 @@ function gallery(room: THREE.Group) {
   band(pane, frost, 20.47, 0.32, 20.47, 4.95);
   band(metal, steel, 20.45, 3.82, 20.45, 3.94);
   band(plaster, dark, 20.45, 0, 20.45, 0.32);
-  // 酒店中庭：天井向下展开至直径 27 米，28 层回廊随楼层错动。
-  band(plaster, oak, 13.5, -115, 13.5, -0.45);
-  band(plaster, ink, 13.5, -0.45, 7, -0.45);
-  band(plaster, tile, 13.5, -115, 0, -115);
-  for (let i = 0; i < 28; i++) {
-    const y = -114 + i * 4;
-    const r = 10.5;
-    band(plaster, oak, r, y, r, y + 0.85);
-    band(plaster, tile, 13.5, y + 0.85, r, y + 0.85);
-    band(strip, warm, r - 0.025, y + 0.56, r - 0.025, y + 0.83);
-    band(metal, bronze, r, y + 1.8, r, y + 1.94);
-    for (let j = 0; j < 24; j++) {
-      const a = (tau * j) / 24 + (i * tau) / 28;
-      beam(metal, bronze, a, r, y + 0.85, 0.06, 0.1, 1);
-      beam(plaster, ink, a, 13.3, y + 0.86, 1.47, 0.12, 2.6);
-      beam(strip, warm, a, 13.1, y + 2.39, 0.18, 0.18, 0.47, 1.1);
-      if (j % 6 === 0) beam(plaster, oak, a, 10.2, y, 2.45, 1.4, 4);
+  hotelAtrium(plaster, metal, strip);
+  // 暖色筒灯与顶棚分格。
+  for (let i = 0; i < 64; i++) {
+    const a = (i * tau) / 64;
+    for (const r of [10, 16, 19]) {
+      beam(metal, dark, a, r, 4.85, 0.24, 0.24, 0.1);
+      beam(strip, warm, a, r, 4.84, 0.18, 0.18, 0.03);
     }
+    beam(plaster, oak, a, 19.86, 0.75, 1.9, 0.12, 0.12);
   }
   const stone = finish(room, plaster, 0.1, 0.48);
   stone.emissive.set("#39291d");
@@ -273,4 +263,40 @@ export function createJinmao() {
   setNight(0);
   gallery(room);
   return { group, room, setNight };
+}
+
+export function canWalkJin(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  if (r < 7.43 || r > 19.2) return false;
+  if (r < 18) return true;
+  const a = Math.atan2(x, z) - tau / 32;
+  const nearest = tau / 32 + (Math.round((a * 8) / tau) * tau) / 8;
+  return Math.hypot(x - 18.65 * Math.sin(nearest), z - 18.65 * Math.cos(nearest)) > 0.64;
+}
+
+// Reuse the same atrium from above and below. Geometry relative to the 88F deck.
+export function hotelAtrium(plaster: MeshBuilder, metal: MeshBuilder, strip: MeshBuilder) {
+  const tile = new THREE.Color("#d7c6ae"),
+    oak = new THREE.Color("#74422e");
+  const ink = new THREE.Color("#201920");
+  // 酒店中庭：天井向下展开至直径 27 米，28 层回廊随楼层错动。
+  band(plaster, oak, 13.5, -115, 13.5, -0.45);
+  band(plaster, ink, 13.5, -0.45, 7, -0.45);
+  band(plaster, tile, 13.5, -115.02, 0, -115.02);
+  for (let i = 0; i < 28; i++) {
+    const y = -110 + i * 3.85;
+    const r = 10.5;
+    band(plaster, oak, r, y, r, y + 0.85);
+    band(plaster, tile, 13.5, y, r, y);
+    band(plaster, tile, 13.5, y + 0.85, r, y + 0.85);
+    band(strip, warm, r - 0.025, y + 0.56, r - 0.025, y + 0.83);
+    band(metal, bronze, r, y + 1.8, r, y + 1.94);
+    for (let j = 0; j < 24; j++) {
+      const a = (tau * j) / 24 + (i * tau) / 28;
+      beam(metal, bronze, a, r, y + 0.85, 0.06, 0.1, 1);
+      beam(plaster, ink, a, 13.3, y + 0.86, 1.47, 0.12, 2.6);
+      beam(strip, warm, a, 13.1, y + 2.39, 0.18, 0.18, 0.47, 1.1);
+      if (j % 6 === 0) beam(plaster, oak, a, 10.2, y, 2.45, 1.4, 3.85);
+    }
+  }
 }

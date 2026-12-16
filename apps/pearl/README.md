@@ -8,17 +8,24 @@
 pnpm dev:pearl   # 在仓库根目录运行，默认端口 5176
 ```
 
-## 三座摩天楼
+## 第一人称漫游
 
-| 建筑 | 总高 | 室内体验 |
-| --- | --- | --- |
-| 金茂大厦 | 420.5 m | 88 层，340.1 m。沿窗观景或在中庭边缘俯看 28 层回廊 |
-| 上海环球金融中心 | 492 m | 100 层，474 m。沿 55 米长廊移动，透过三条玻璃地板俯看天桥 |
-| 上海中心大厦 | 632 m | 118 层，546 m。沿环廊移动，从双层幕墙向外看，或转身看展厅 |
+选中地标，再点楼层即可进入。各层的可走区域由窗、墙、栏杆、展台、柱子和家具划定。右上角小地图的亮色区域表示可走地面，箭头显示当前位置和朝向。
 
-进入室内后，拖动画面改变朝向，用滑杆移动站位，滚轮或双指调整视野。按 Esc 先退出全景观看，再退出观景层。单楼外景环绕时，挡住主体的相邻地标会暂时隐藏。
+| 建筑 | 代表性楼层 |
+| --- | --- |
+| 金茂大厦 · 420.5 m | [56F 中庭酒廊](previews/jin-56.jpg)仰望螺旋回廊，87F 九重天酒廊绕吧台看夜景，[88F 观光厅](previews/atrium.jpg)俯瞰中庭 |
+| 上海环球金融中心 · 492 m | [94F 观光大厅](previews/sw-94.jpg)参观建筑模型，97F 观光天桥看玻璃天窗，[100F 观光天阁](previews/skywalk.jpg)从玻璃地面俯看下方天桥 |
+| 上海中心大厦 · 632 m | [52F 朵云书院](previews/bookstore.jpg)穿行书架和阅读区，118F 观光厅环窗看城市，[126F 上海慧眼](previews/eye.jpg)绕行阻尼器上方的展廊 |
 
-三栋楼分别提供一层代表性室内空间。室内沿预设路径移动，外墙在本楼室内视角下隐藏。细部、灯光、广场、室内尺寸及陈设按公开资料近似建模。各塔位置由公开坐标换算后取整，周边楼群为程序生成。场景用于视觉导览，不能用作测绘或室内导航。
+- **桌面** 用 WASD 或方向键前后左右移动，Shift 加速，Q / E 转向。拖动画面环顾，滚轮缩放。
+- **手机** 拖动左侧摇杆行走，另一只手滑动画面转向，双指缩放。收起导览后仍可行走。
+- **换层和复位** 点击另一楼层直接切换，再点当前楼层回到起点。Esc 先退出全景观看，再退出室内。
+- **验证** 在仓库根目录运行 `pnpm --filter @swayline/pearl test`，检查九层起点、方向、对角移动速度、碰撞与沿墙滑动。
+
+每栋楼重建三个代表性室内空间，楼层间通过菜单切换。细部、灯光、广场、室内尺寸及陈设按公开资料近似建模，金茂 56F、87F 的标高为估算值。环球金融中心按历史观光空间表现。场景不代表实际开放状态或实地导航路线。室内隐藏本楼外壳，单楼环绕时暂时隐藏遮挡主体的邻塔。
+
+楼层参考包括[上海金茂君悦大酒店](https://www.hyatt.com/grand-hyatt/en-US/shagh-grand-hyatt-shanghai/dining)、[环球金融中心项目手册第 6 页](https://swfc-shanghai.com/pdf/swfc_project_brochure_cn.pdf#page=6)、[上海中心空中大堂](https://www.shanghaitower.com/skylobby.html)及[人民网对上海慧眼的介绍](https://sh.people.com.cn/n2/2022/0105/c134768-35082581.html)。
 
 建模参考包括 [SOM 金茂大厦](https://www.som.com/projects/jin-mao-tower/)、[环球金融中心项目手册](https://swfc-shanghai.com/pdf/swfc_project_brochure_cn.pdf)、[Gensler 上海中心](https://www.gensler.com/projects/shanghai-tower)及[幕墙设计说明](https://www.gensler.com/uploads/document/242/file/Shanghai_Tower_Facade_Design_Process_11_10_2011.pdf)。
 
@@ -61,7 +68,12 @@ src/
   data/floors.ts        楼层与地标数据
   data/towers.ts        三座地标的坐标、高度与观景层参数
   three/
-    district.ts         楼体与室内切换、取景和漫游轨道
+    district.ts         楼体切换、取景和室内场景缓存
+    rooms.ts            观景层入口、起点和特色机位
+    walk.ts             第一人称移动、局部坐标和碰撞
+    jinRooms.ts         金茂中庭与九重天酒廊
+    swRooms.ts          环球金融中心观光大厅与观光天桥
+    shRooms.ts          朵云书院与上海慧眼
     jinmao.ts           金茂大厦与酒店中庭
     swfc.ts             上海环球金融中心与观光天阁
     shanghai.ts         上海中心双层幕墙与上海之巅

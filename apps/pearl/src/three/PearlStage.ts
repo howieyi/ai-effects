@@ -1,19 +1,13 @@
-import { createDistrict, focusDistrict, track } from "./district";
-import { TOWERS, type Destination, type Shot } from "../data/towers";
+import { createDistrict, focusDistrict } from "./district";
+import type { Location, RoomSpec } from "./walk";
+import { type Destination, type Shot } from "../data/towers";
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
-import {
-  FLOORS,
-  FLOOR_BY_ID,
-  LANDMARKS,
-  type FloorId,
-  type FloorSpec,
-  type ViewMode,
-} from "../data/floors";
+import { FLOORS, FLOOR_BY_ID, LANDMARKS, type FloorId, type FloorSpec, type ViewMode } from "../data/floors";
 import { createCity, type City } from "./city";
 import { createInteriors, type Interiors } from "./interiors";
 import { CameraRig } from "./rig";
@@ -40,6 +34,7 @@ export interface HudState {
 export interface PearlCallbacks {
   /** 点击了塔上的楼层标签 */
   onPickFloor?: (id: FloorId) => void;
+  onWalk?: (pos: Location) => void;
   onHud?: (hud: HudState | null) => void;
 }
 
@@ -145,17 +140,17 @@ export class PearlStage {
     this.city = createCity();
     this.tower = createTower();
     this.interiors = createInteriors();
-    this.scene.add(
-      this.sky.group,
-      this.sky.lights,
-      this.city.group,
-      this.tower.group,
-      this.interiors.group,
-    );
+    this.scene.add(this.sky.group, this.sky.lights, this.city.group, this.tower.group, this.interiors.group);
 
     this.ring = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.016, 8, 128),
-      new THREE.MeshBasicMaterial({ color: "#ff5fa8", transparent: true, opacity: 0.8, depthWrite: false, fog: false }),
+      new THREE.MeshBasicMaterial({
+        color: "#ff5fa8",
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+        fog: false,
+      }),
     );
     this.ring.rotation.x = Math.PI / 2;
     this.ring.visible = false;
@@ -177,31 +172,29 @@ export class PearlStage {
     this.observer.observe(container);
     this.resize();
     this.applyEnv();
-    this.visit("skyline","overview");
+    this.visit("skyline", "overview");
     renderer.setAnimationLoop(this.frame);
   }
 
-  visit(id: Destination, shot: Shot, position = 0): void {
+  visit(id: Destination, shot: Shot, room?: RoomSpec): void {
     window.clearTimeout(this.fadeTimer);
     this.fadeEl.style.opacity = "0";
     this.destination = id;
+    this.district.select(id === "skyline" || id === "pearl" ? null : id, room);
     this.setIsolated(false);
     this.floor = null;
     this.hudKey = "";
     this.callbacks.onHud?.(null);
     if (id === "pearl") {
-      this.rig.focusExterior({ ...OVERVIEW,target:new THREE.Vector3(0,OVERVIEW.y,0),theta:4.29 },true);
+      this.rig.focusExterior({ ...OVERVIEW, target: new THREE.Vector3(0, OVERVIEW.y, 0), theta: 4.29 }, true);
       this.rig.exit(0);
     } else {
-      focusDistrict(this.rig,id,shot,position);
+      focusDistrict(this.rig, id, shot, room);
     }
   }
 
-  move(position: number): void {
-    const id = this.destination;
-    if (id === "pearl" || id === "skyline") return;
-    const { orbit,x,z } = track(id,position);
-    this.rig.moveEye(orbit,x,z);
+  steer(side: number, forward: number): void {
+    this.rig.walker?.steer(side, forward);
   }
 
   setIsolated(value: boolean): void {
@@ -401,6 +394,7 @@ export class PearlStage {
     }
 
     this.rig.update(dt);
+    if (this.rig.walker) this.callbacks.onWalk?.(this.rig.walker);
     const cam = this.rig.camera;
     cam.updateMatrixWorld();
     this.sky.follow(cam);
@@ -408,7 +402,12 @@ export class PearlStage {
     this.city.update(dt, this.elapsed);
     this.interiors.turntable.rotation.y = this.restaurantOrbit - this.rig.orbitAngle;
     const id = this.destination;
-    this.district.show(id === "pearl" || id === "skyline" ? null : id, this.mode === "interior", cam, this.isolated);
+    this.district.show(
+      id === "pearl" || id === "skyline" ? null : id,
+      this.mode === "interior",
+      cam,
+      this.isolated,
+    );
     this.updateOverlay();
     this.composer.render();
     this.labels.render(this.scene, cam);
@@ -445,7 +444,8 @@ export class PearlStage {
       const lift = prev !== undefined ? Math.max(0, prev + minGap - y) : 0;
       lastY[tag.side] = y + lift;
       tag.obj.position.set(right.x * r * tag.side, y, right.z * r * tag.side);
-      tag.obj.visible = !this.immersive && this.destination === "pearl" && exterior && !flying && !underPanel(tag.obj);
+      tag.obj.visible =
+        !this.immersive && this.destination === "pearl" && exterior && !flying && !underPanel(tag.obj);
       tag.el.classList.toggle("is-active", tag.spec.id === this.floor);
       const dx = tag.side * 24;
       const dy = -lift * pxPerMeter;
@@ -457,9 +457,14 @@ export class PearlStage {
     }
 
     const showMarks = exterior ? this.rig.distance > 420 : true;
-    this.marks.forEach((mark,i) => {
-      mark.visible = !this.immersive && this.destination === "pearl" && LANDMARKS[i]?.id !== "pearl"
-        && showMarks && !flying && !underPanel(mark);
+    this.marks.forEach((mark, i) => {
+      mark.visible =
+        !this.immersive &&
+        this.destination === "pearl" &&
+        LANDMARKS[i]?.id !== "pearl" &&
+        showMarks &&
+        !flying &&
+        !underPanel(mark);
     });
 
     this.ring.visible = !this.immersive && exterior && spec !== null && !flying;
@@ -479,7 +484,7 @@ export class PearlStage {
     this.hudAt = now;
     const spec = this.floor ? FLOOR_BY_ID[this.floor] : null;
     const id = this.destination;
-    const deck = id === "pearl" || id === "skyline" ? spec?.height : TOWERS[id].deck;
+    const deck = id === "pearl" || id === "skyline" ? spec?.height : this.rig.walker?.room.height;
     if (this.rig.mode !== "interior" || this.rig.flying || deck === undefined) {
       if (this.hudShown) {
         this.hudShown = false;
@@ -490,7 +495,7 @@ export class PearlStage {
     }
     const cam = this.rig.camera;
     const facing = cam.getWorldDirection(this.tmp);
-    const heading = ((Math.atan2(facing.x, -facing.z) / DEG) + 360) % 360;
+    const heading = (Math.atan2(facing.x, -facing.z) / DEG + 360) % 360;
     const half = Math.atan(Math.tan((cam.fov * DEG) / 2) * cam.aspect) / DEG;
     let best: (typeof LANDMARKS)[number] | null = null;
     let bestDiff = half;

@@ -1,3 +1,4 @@
+import { Walker, type RoomSpec } from "./walk";
 import { createPlazas } from "./plazas";
 import * as THREE from "three";
 import { TOWERS, TOWER_IDS, type TowerId, type Shot } from "../data/towers";
@@ -19,16 +20,38 @@ export function createDistrict(scene: THREE.Scene) {
     room.visible = false;
     scene.add(group, room);
   }
+  // Build a room on first entry and retain it for the next elevator trip.
+  // All cached rooms belong to the scene and share its disposal lifecycle.
+  const rooms = new Map<RoomSpec, THREE.Group>();
+  let current: THREE.Group | null = null;
   return {
+    select(id: TowerId | null, spec?: RoomSpec) {
+      if (current) current.visible = false;
+      current = null;
+      if (!id || !spec) return;
+      if (!spec.build) current = models[id].room;
+      else {
+        let room = rooms.get(spec);
+        if (!room) {
+          room = spec.build();
+          const { x, z, rotation } = TOWERS[id];
+          room.position.set(x, spec.height, z);
+          room.rotation.y = rotation;
+          rooms.set(spec, room);
+          scene.add(room);
+        }
+        current = room;
+      }
+      current.visible = true;
+    },
     setNight(n: number) {
       sites.setNight(n);
       for (const id of TOWER_IDS) models[id].setNight(n);
     },
     show(selected: TowerId | null, inside: boolean, camera: THREE.Camera, isolated: boolean) {
       for (const id of TOWER_IDS) {
-        const { group, room } = models[id];
-        room.visible = inside && selected === id;
-        group.visible = !room.visible && (!isolated || selected === id);
+        const { group } = models[id];
+        group.visible = !(inside && selected === id) && (!isolated || selected === id);
         if (!selected || inside || selected === id) continue;
         // Hide a neighbouring tower only when it blocks the subject during an orbit.
         const target = TOWERS[selected];
@@ -44,17 +67,7 @@ export function createDistrict(scene: THREE.Scene) {
   };
 }
 
-// A straight track through the sky bridge, circular tracks around the two atria.
-export function track(id: TowerId, position: number) {
-  const { x, z, rotation } = TOWERS[id];
-  if (id === "swfc") {
-    const offset = 25 * position;
-    return { x: x + Math.cos(rotation) * offset, z: z - Math.sin(rotation) * offset, orbit: -rotation };
-  }
-  return { x, z, orbit: (id === "jinmao" ? -2.48 : -1.29) + position * Math.PI };
-}
-
-export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Shot, position: number) {
+export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Shot, room?: RoomSpec) {
   rig.spin = 0;
   if (id === "skyline") {
     rig.focusExterior(
@@ -79,26 +92,10 @@ export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Sho
     },
     true,
   );
-  if (shot !== "inside" && shot !== "special") {
+  if (!room) {
     rig.exit(0);
     return;
   }
-  const special = shot === "special";
-  const { x, z, orbit } = track(id, position);
-  const bridge = id === "swfc",
-    atrium = special && id === "jinmao";
-  rig.setInterior(
-    {
-      radius: atrium ? 7.0 : t.radius,
-      y: t.deck + 1.6,
-      orbit,
-      pitch: id === "shanghai" && !special ? -0.34 : atrium ? -1.38 : special && bridge ? -1.48 : -0.23,
-      fov: 78,
-    },
-    true,
-    x,
-    z,
-    bridge ? -0.35 : special ? Math.PI : 0,
-  );
-  rig.enter(0);
+  const start = shot === "special" && room.special ? room.special : room.spawn;
+  rig.walk(new Walker(id, room, start), start);
 }

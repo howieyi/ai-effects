@@ -1,3 +1,4 @@
+import { ContactShadows } from "./finishes";
 import * as THREE from "three";
 import { MeshBuilder } from "./builder";
 import { createFacadeTextures } from "./textures";
@@ -168,7 +169,17 @@ export function createShanghai() {
   return { group, room, setNight };
 }
 
-// Interpretive 118F interior. Keep a continuous path clear at radius 19.6 m.
+// Fold all eight identical column and seating bays into one collision sector.
+export function canWalkSh(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  if (r < 12.55 || r > 21.4) return false;
+  const sector = TAU / 8,
+    a = (Math.atan2(z, x) + TAU) % sector;
+  const column = Math.min(a, sector - a);
+  if (Math.hypot(r * Math.cos(column) - 16.2, r * Math.sin(column)) < 0.89) return false;
+  const bench = a - sector / 2;
+  return Math.abs(r * Math.cos(bench) - 14.4) > 0.71 || Math.abs(r * Math.sin(bench)) > 2.08;
+}
 function observatory() {
   const room = new THREE.Group();
   const fit = new MeshBuilder();
@@ -213,6 +224,7 @@ function observatory() {
   band(rail, 21.8, 0, 0.12, steel);
   band(rail, 21.8, 1.06, 0.06, steel);
   disc(rail, 21.76, 0.08, 1.12, steel);
+  const shadows = new ContactShadows();
   const bottom = edge(-41);
   const top = edge(ceiling);
   for (let i = 0; i < 72; i++) {
@@ -236,16 +248,38 @@ function observatory() {
     rail.box(foot.x, foot.z, 0.078, 0.035, 1.07, -a, steel);
     const seam = point(a, 12.16, 0);
     fit.box(seam.x, seam.z, 0.04, 0.022, ceiling, -a, bronze);
+    const led = point(a, 19.8, ceiling - 0.08);
+    lights.box(led.x, led.z, 0.14, 0.14, 0.06, -a, warm, led.y);
+    const line = point(a, 17, 0);
+    fit.box(line.x, line.z, 9.56, 0.018, 0.005, -a, slate);
     if (i % 9) continue;
     const column = point(a, 16.2, 0);
+    shadows.add(column.x, column.z, 2.45, 2.45);
     const g = new THREE.CylinderGeometry(0.55, 0.44, ceiling, 24);
     fit.append(g, new THREE.Matrix4().makeTranslation(column.x, ceiling / 2, column.z), silver, 1);
     g.dispose();
+    for (const y of [0.07, 3.96, 4.08]) {
+      const collar = new THREE.CylinderGeometry(0.56, 0.56, 0.065, 32);
+      (y === 3.96 ? lights : fit).append(
+        collar,
+        new THREE.Matrix4().makeTranslation(column.x, y, column.z),
+        y === 3.96 ? warm : bronze,
+        1,
+      );
+      collar.dispose();
+    }
     const bench = point(a + TAU / 16, 14.4, 0);
+    for (let j = -8; j <= 8; j++) {
+      const slat = point(a + TAU / 16 + Math.PI / 2, j * 0.2, 0).add(bench);
+      fit.box(slat.x, slat.z, 0.76, 0.19, 0.038, -a - TAU / 16, bronze, 0.46);
+    }
+    lights.box(bench.x, bench.z, 0.54, 3.2, 0.025, -a - TAU / 16, warm, 0.31);
+    shadows.add(bench.x, bench.z, 1.7, 5.6, -a - TAU / 16);
     fit.box(bench.x, bench.z, 0.52, 3.2, 0.36, -a - TAU / 16, slate);
     fit.box(bench.x, bench.z, 0.76, 3.5, 0.1, -a - TAU / 16, bronze, 0.36);
   }
 
+  shadows.attach(room);
   const tiles = texture((ctx) => {
     ctx.fillStyle = "#758186";
     ctx.fillRect(0, 0, 1024, 256);

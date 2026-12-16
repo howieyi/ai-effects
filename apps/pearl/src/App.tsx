@@ -1,3 +1,6 @@
+import { FloorPlan, Joystick } from "./WalkControls";
+import type { Location, RoomSpec } from "./three/walk";
+import { ROOMS } from "./three/rooms";
 import { TOWERS, TOWER_IDS, type Destination, type Shot } from "./data/towers";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -26,7 +29,9 @@ export function App() {
   const [destination, setDestination] = useState<Destination>("skyline");
   const [shot, setShot] = useState<Shot>("overview");
   const [inspection, setInspection] = useState<number | null>(null);
-  const [position, setPosition] = useState(0);
+  const [room, setRoom] = useState<RoomSpec>();
+  const location = useRef<Location | null>(null);
+  const rooms = destination === "skyline" || destination === "pearl" ? [] : ROOMS[destination];
   const [isolated, setIsolated] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const tower = destination === "skyline" || destination === "pearl" ? null : TOWERS[destination];
@@ -43,6 +48,9 @@ export function App() {
     const stage = new PearlStage(el, labels, {
       onPickFloor: (id) => setFloor(id),
       onHud: setHud,
+      onWalk: (pos) => {
+        location.current = pos;
+      },
     });
     engine.current = stage;
     setReady(true);
@@ -62,16 +70,15 @@ export function App() {
 
   const spec = floor ? FLOOR_BY_ID[floor] : null;
 
-  const visit = (id: Destination, view: Shot = "overview") => {
-    const start = id === "swfc" && view === "inside" ? -0.74 : 0;
+  const visit = (id: Destination, view: Shot = "overview", nextRoom?: RoomSpec) => {
     setFloor(null);
     setMode(view === "inside" || view === "special" ? "interior" : "exterior");
     setDestination(id);
     setShot(view);
-    setPosition(start);
+    setRoom(nextRoom);
     setInspection(null);
     setIsolated(false);
-    engine.current?.visit(id, view, start);
+    engine.current?.visit(id, view, nextRoom);
   };
   const toggle = () => {
     engine.current?.setImmersive(!immersive);
@@ -113,7 +120,7 @@ export function App() {
   }, [floor, mode, destination, immersive]);
 
   return (
-    <div className={`pearl mode-${mode}${immersive ? " immersive" : ""}`}>
+    <div className={`pearl${room ? " walking" : ""} mode-${mode}${immersive ? " immersive" : ""}`}>
       <div className="stage" ref={stageRef} />
       <div className="labels" ref={labelRef} />
 
@@ -132,6 +139,12 @@ export function App() {
       <button className="expand" onClick={toggle}>
         {immersive ? "显示导览" : "全景观看"}
       </button>
+      {room && (
+        <>
+          <FloorPlan room={room} location={location} />
+          <Joystick key={room.floor + shot} steer={(x, y) => engine.current?.steer(x, y)} />
+        </>
+      )}
       <aside className="panel">
         <nav className="destinations" aria-label="选择地标">
           <button aria-pressed={destination === "skyline"} onClick={() => visit("skyline")}>
@@ -258,45 +271,42 @@ export function App() {
                 />
               </label>
             )}
-            <section className="detail">
+            <section className="detail walk-detail">
               <p className="detail-tag">
-                {tower.deck} m · {tower.floor} 层
+                {room ? room.floor + " 层 · " + room.height + " m" : "选择楼层进入第一人称漫游"}
               </p>
-              <h2>
-                {destination === "swfc"
-                  ? "观光天阁"
-                  : destination === "shanghai"
-                    ? "上海之巅观光厅"
-                    : "金茂观光厅"}
-              </h2>
-              <p className="detail-view">{tower.inside}</p>
-              {mode === "interior" && (
-                <label className="track">
-                  {destination === "swfc" ? "沿廊移动" : "沿环廊移动"}
-                  <input
-                    type="range"
-                    min="-1"
-                    max="1"
-                    step="0.005"
-                    value={position}
-                    onChange={(e) => {
-                      setPosition(e.target.valueAsNumber);
-                      engine.current?.move(e.target.valueAsNumber);
-                    }}
-                  />
-                </label>
+              <nav className="levels" aria-label="室内漫游楼层">
+                {rooms.map((r) => (
+                  <button key={r.floor} aria-pressed={r === room} onClick={() => visit(destination, "inside", r)}>
+                    <b>{r.floor}F</b>
+                    <span>{r.name}</span>
+                  </button>
+                ))}
+              </nav>
+              {room && (
+                <>
+                  <p className="detail-view">{room.description}</p>
+                  <div className="views">
+                    <button className="cta" onClick={() => visit(destination, "crown")}>
+                      返回塔外
+                    </button>
+                    {room.special && shot !== "special" ? (
+                      <button className="cta secondary" onClick={() => visit(destination, "special", room)}>
+                        {tower.special}
+                      </button>
+                    ) : (
+                      <button className="cta secondary" onClick={() => visit(destination, "inside", room)}>
+                        回到起点
+                      </button>
+                    )}
+                  </div>
+                  <p className="walk-tips">
+                    WASD 或方向键行走 · 拖动环顾
+                    <br />
+                    Shift 快走 · Q / E 转向 · 点当前楼层复位
+                  </p>
+                </>
               )}
-              <div className="views">
-                <button className="cta" onClick={() => visit(destination, shot === "inside" ? "crown" : "inside")}>
-                  {shot === "inside" ? "返回塔外" : shot === "special" ? "回到观景厅" : "进入观景厅"}
-                </button>
-                <button
-                  className="cta secondary"
-                  onClick={() => visit(destination, shot === "special" ? "crown" : "special")}
-                >
-                  {shot === "special" ? "返回塔外" : tower.special}
-                </button>
-              </div>
             </section>
           </>
         ) : (
@@ -353,7 +363,7 @@ export function App() {
             <b>{compassName(hud.heading)}</b>
           </div>
           <div className="hud-landmark">
-            <span>视野内</span>
+            <span>{room ? "朝向地标" : "视野内"}</span>
             <b>{hud.landmark ?? "—"}</b>
             {hud.landmark && (
               <small>
@@ -365,7 +375,11 @@ export function App() {
       )}
 
       <p className="hint">
-        {mode === "interior" ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外" : "拖动环绕 · 滚轮或双指缩放"}
+        {room
+          ? "摇杆行走 · 滚轮缩放 · Esc 返回"
+          : mode === "interior"
+            ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外"
+            : "拖动环绕 · 滚轮或双指缩放"}
       </p>
 
       {!ready && <div className="loading">正在搭建场景…</div>}

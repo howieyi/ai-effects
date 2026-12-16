@@ -24,8 +24,9 @@ body {
   overflow: hidden;
   background: #070a12;
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -518,4 +519,113 @@ button {
   .times button {
     transition: none;
   }
+}
+
+.destinations,
+.views,
+.track,
+.directory {
+  display: grid;
+  gap: 6px;
+}
+.destinations {
+  grid-template-columns: repeat(3, 1fr) repeat(2, 1.55fr);
+  gap: 2px;
+}
+.destinations button,
+.expand {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 9px 0;
+  border-radius: 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.destinations button[aria-pressed="true"],
+.destinations button:hover {
+  background: #ffffff24;
+}
+.expand {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  padding: 9px 15px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.immersive :is(.panel, .hud, .hint) {
+  display: none;
+}
+.directory .floor {
+  grid-template-columns: 62px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 12px;
+}
+.directory small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--ink-dim);
+}
+.views {
+  grid-template-columns: 1.2fr 1fr;
+}
+.secondary {
+  background: #ffffff1a;
+}
+.angles {
+  margin-top: 0;
+}
+.track {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.track input {
+  width: 100%;
+  accent-color: var(--pearl);
+}
+@media (max-width: 899px) {
+  .directory {
+    grid-template-columns: 1fr 1fr;
+  }
+  .directory .floor {
+    grid-template-columns: 1fr;
+    padding: 8px;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .directory small,
+  .directory .floor span:last-child,
+  .detail-view,
+  .detail h2 {
+    display: none;
+  }
+  .panel {
+    gap: 7px;
+    padding: 10px;
+  }
+  .track {
+    margin: 0;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .hud {
+    bottom: auto;
+    top: 12px;
+    left: 12px;
+    transform: none;
+    max-width: calc(100% - 115px);
+    overflow: hidden;
+  }
+  .hud b {
+    font-size: 13px;
+  }
+  .hud small {
+    display: none;
+  }
+}
+.expand.isolate {
+  right: 116px;
 }

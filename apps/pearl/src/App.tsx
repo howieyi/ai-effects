@@ -1,3 +1,4 @@
+import { TOWERS, TOWER_IDS, type Destination, type Shot } from "./data/towers";
 import { useEffect, useRef, useState } from "react";
 import {
   compassName,
@@ -22,6 +23,13 @@ export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const engine = useRef<PearlStage | null>(null);
+  const [destination, setDestination] = useState<Destination>("skyline");
+  const [shot, setShot] = useState<Shot>("overview");
+  const [inspection, setInspection] = useState<number | null>(null);
+  const [position, setPosition] = useState(0);
+  const [isolated, setIsolated] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const tower = destination === "skyline" || destination === "pearl" ? null : TOWERS[destination];
   const [floor, setFloor] = useState<FloorId | null>(null);
   const [mode, setMode] = useState<ViewMode>("exterior");
   const [time, setTime] = useState<TimeOfDay>("day");
@@ -54,6 +62,21 @@ export function App() {
 
   const spec = floor ? FLOOR_BY_ID[floor] : null;
 
+  const visit = (id: Destination, view: Shot = "overview") => {
+    const start = id === "swfc" && view === "inside" ? -0.74 : 0;
+    setFloor(null);
+    setMode(view === "inside" || view === "special" ? "interior" : "exterior");
+    setDestination(id);
+    setShot(view);
+    setPosition(start);
+    setInspection(null);
+    setIsolated(false);
+    engine.current?.visit(id, view, start);
+  };
+  const toggle = () => {
+    engine.current?.setImmersive(!immersive);
+    setImmersive(!immersive);
+  };
   const pick = (id: FloorId | null) => {
     setFloor(id);
     // 观景时回到全塔总览，等于离开观景层
@@ -71,6 +94,11 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && immersive) return toggle();
+      if (destination !== "pearl") {
+        if (e.key === "Escape" && mode === "interior") visit(destination, "crown");
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const i = ORDER.indexOf(floor);
@@ -82,81 +110,223 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [floor, mode]);
+  }, [floor, mode, destination, immersive]);
 
   return (
-    <div className={`pearl mode-${mode}`}>
+    <div className={`pearl mode-${mode}${immersive ? " immersive" : ""}`}>
       <div className="stage" ref={stageRef} />
       <div className="labels" ref={labelRef} />
 
+      {tower && mode === "exterior" && !immersive && (
+        <button
+          className="expand isolate"
+          aria-pressed={isolated}
+          onClick={() => {
+            setIsolated(!isolated);
+            engine.current?.setIsolated(!isolated);
+          }}
+        >
+          {isolated ? "恢复楼群" : "只看单楼"}
+        </button>
+      )}
+      <button className="expand" onClick={toggle}>
+        {immersive ? "显示导览" : "全景观看"}
+      </button>
       <aside className="panel">
-        <header className="panel-head">
-          <p className="eyebrow">上海 · 陆家嘴</p>
-          <h1>东方明珠</h1>
-          <p className="sub">广播电视塔 · 总高 468 m</p>
-        </header>
-
-        <nav className="floors" aria-label="楼层">
-          <button
-            type="button"
-            className={floor === null ? "floor is-active" : "floor"}
-            aria-pressed={floor === null}
-            onClick={() => pick(null)}
-          >
-            <span className="floor-h">全塔</span>
-            <span className="floor-n">外观总览</span>
+        <nav className="destinations" aria-label="选择地标">
+          <button aria-pressed={destination === "skyline"} onClick={() => visit("skyline")}>
+            全景
           </button>
-          {FLOORS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className={floor === f.id ? "floor is-active" : "floor"}
-              aria-pressed={floor === f.id}
-              onClick={() => pick(f.id)}
-            >
-              <span className="floor-h">{f.height} m</span>
-              <span className="floor-n">{f.name}</span>
+          <button aria-pressed={destination === "pearl"} onClick={() => visit("pearl")}>
+            明珠
+          </button>
+          {TOWER_IDS.map((id) => (
+            <button key={id} aria-pressed={destination === id} onClick={() => visit(id)}>
+              {TOWERS[id].short}
             </button>
           ))}
         </nav>
+        {destination === "pearl" ? (
+          <>
+            <header className="panel-head">
+              <p className="eyebrow">上海 · 陆家嘴</p>
+              <h1>东方明珠</h1>
+              <p className="sub">广播电视塔 · 总高 468 m</p>
+            </header>
 
-        <section className="detail" aria-live="polite">
-          {spec ? (
-            <>
-              <p className="detail-tag">{spec.tagline}</p>
-              <h2>
-                {spec.name}
-                <small>{spec.en}</small>
-              </h2>
-              <p className="detail-view">{spec.view}</p>
-              <ul className="chips">
-                {spec.highlights.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-              <button type="button" className="cta" onClick={mode === "interior" ? exit : enter}>
-                {mode === "interior" ? "返回塔外" : "进入观景视角"}
+            <nav className="floors" aria-label="楼层">
+              <button
+                type="button"
+                className={floor === null ? "floor is-active" : "floor"}
+                aria-pressed={floor === null}
+                onClick={() => pick(null)}
+              >
+                <span className="floor-h">全塔</span>
+                <span className="floor-n">外观总览</span>
               </button>
-            </>
-          ) : (
-            <>
-              <p className="detail-tag">3 根立柱 · 3 根斜撑 · 11 个球体</p>
-              <h2>
-                外观总览
-                <small>Overview</small>
-              </h2>
-              <p className="detail-view">
-                拖动环绕塔体，滚轮缩放；点塔上的楼层标签聚焦，再进入该层的观景视角。
-              </p>
-              <ul className="chips">
-                <li>下球 50 m</li>
-                <li>上球 45 m</li>
-                <li>太空舱 16 m</li>
-              </ul>
-            </>
-          )}
-        </section>
+              {FLOORS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={floor === f.id ? "floor is-active" : "floor"}
+                  aria-pressed={floor === f.id}
+                  onClick={() => pick(f.id)}
+                >
+                  <span className="floor-h">{f.height} m</span>
+                  <span className="floor-n">{f.name}</span>
+                </button>
+              ))}
+            </nav>
 
+            <section className="detail" aria-live="polite">
+              {spec ? (
+                <>
+                  <p className="detail-tag">{spec.tagline}</p>
+                  <h2>
+                    {spec.name}
+                    <small>{spec.en}</small>
+                  </h2>
+                  <p className="detail-view">{spec.view}</p>
+                  <ul className="chips">
+                    {spec.highlights.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ul>
+                  <button type="button" className="cta" onClick={mode === "interior" ? exit : enter}>
+                    {mode === "interior" ? "返回塔外" : "进入观景视角"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="detail-tag">3 根立柱 · 3 根斜撑 · 11 个球体</p>
+                  <h2>
+                    外观总览
+                    <small>Overview</small>
+                  </h2>
+                  <p className="detail-view">
+                    拖动环绕塔体，滚轮缩放；点塔上的楼层标签聚焦，再进入该层的观景视角。
+                  </p>
+                  <ul className="chips">
+                    <li>下球 50 m</li>
+                    <li>上球 45 m</li>
+                    <li>太空舱 16 m</li>
+                  </ul>
+                </>
+              )}
+            </section>
+          </>
+        ) : tower ? (
+          <>
+            <header className="panel-head">
+              <p className="eyebrow">{tower.en.toUpperCase()}</p>
+              <h1>{tower.name}</h1>
+              <p className="sub">
+                {tower.height} m · {tower.feature}
+              </p>
+            </header>
+            <div className="times angles">
+              {(["overview", "base", "crown"] as const).map((view, i) => (
+                <button
+                  key={view}
+                  className={shot === view && inspection === null ? "is-active" : ""}
+                  onClick={() => visit(destination, view)}
+                >
+                  {["整栋", "入口", "塔冠"][i]}
+                </button>
+              ))}
+            </div>
+            {mode === "exterior" && (
+              <label className="track">
+                {inspection === null ? "沿立面近看" : "近看 · " + inspection + " m"}
+                <input
+                  type="range"
+                  min="0"
+                  max={Math.floor(tower.height)}
+                  step="1"
+                  value={
+                    inspection ??
+                    (shot === "crown"
+                      ? (tower.deck + tower.height) / 2
+                      : shot === "base"
+                        ? 26
+                        : tower.height * 0.48)
+                  }
+                  onChange={(e) => {
+                    setInspection(e.target.valueAsNumber);
+                    engine.current?.inspect(e.target.valueAsNumber);
+                  }}
+                />
+              </label>
+            )}
+            <section className="detail">
+              <p className="detail-tag">
+                {tower.deck} m · {tower.floor} 层
+              </p>
+              <h2>
+                {destination === "swfc"
+                  ? "观光天阁"
+                  : destination === "shanghai"
+                    ? "上海之巅观光厅"
+                    : "金茂观光厅"}
+              </h2>
+              <p className="detail-view">{tower.inside}</p>
+              {mode === "interior" && (
+                <label className="track">
+                  {destination === "swfc" ? "沿廊移动" : "沿环廊移动"}
+                  <input
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.005"
+                    value={position}
+                    onChange={(e) => {
+                      setPosition(e.target.valueAsNumber);
+                      engine.current?.move(e.target.valueAsNumber);
+                    }}
+                  />
+                </label>
+              )}
+              <div className="views">
+                <button className="cta" onClick={() => visit(destination, shot === "inside" ? "crown" : "inside")}>
+                  {shot === "inside" ? "返回塔外" : shot === "special" ? "回到观景厅" : "进入观景厅"}
+                </button>
+                <button
+                  className="cta secondary"
+                  onClick={() => visit(destination, shot === "special" ? "crown" : "special")}
+                >
+                  {shot === "special" ? "返回塔外" : tower.special}
+                </button>
+              </div>
+            </section>
+          </>
+        ) : (
+          <>
+            <header className="panel-head">
+              <p className="eyebrow">SHANGHAI · PUDONG</p>
+              <h1>陆家嘴天际线</h1>
+              <p className="sub">从浦东高空，眺望黄浦江两岸</p>
+            </header>
+            <div className="directory">
+              {TOWER_IDS.map((id) => (
+                <button className="floor" key={id} onClick={() => visit(id)}>
+                  <span className="floor-h">{TOWERS[id].height} m</span>
+                  <span>
+                    {TOWERS[id].name}
+                    <small>{TOWERS[id].feature}</small>
+                  </span>
+                  <span>›</span>
+                </button>
+              ))}
+              <button className="floor" onClick={() => visit("pearl")}>
+                <span className="floor-h">468 m</span>
+                <span>
+                  东方明珠<small>从城市广场到太空舱</small>
+                </span>
+                <span>›</span>
+              </button>
+            </div>
+          </>
+        )}
         <div className="times" role="group" aria-label="时间">
           {TIMES.map((t) => (
             <button
@@ -195,7 +365,7 @@ export function App() {
       )}
 
       <p className="hint">
-        {mode === "interior" ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外" : "拖动环绕 · 滚轮缩放 · 点击楼层标签聚焦"}
+        {mode === "interior" ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外" : "拖动环绕 · 滚轮或双指缩放"}
       </p>
 
       {!ready && <div className="loading">正在搭建场景…</div>}

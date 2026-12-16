@@ -1,3 +1,4 @@
+import { TOWERS, TOWER_IDS } from "./towers";
 /**
  * 楼层与周边地标的数据。
  *
@@ -133,9 +134,11 @@ export interface Landmark {
 export const LANDMARKS: readonly Landmark[] = [
   { id: "bund", name: "外滩", note: "万国建筑博览群", x: -800, y: 78, z: -40 },
   { id: "river", name: "黄浦江", note: "江面宽约 440 米", x: -430, y: 8, z: 150 },
-  { id: "shanghai-tower", name: "上海中心大厦", note: "632 m", x: 1150, y: 650, z: 1050 },
-  { id: "swfc", name: "环球金融中心", note: "492 m", x: 1300, y: 508, z: 720 },
-  { id: "jinmao", name: "金茂大厦", note: "420.5 m", x: 980, y: 436, z: 640 },
+  ...TOWER_IDS.map(id => {
+    const {name, height, x, z} = TOWERS[id];
+    return {id, name, note: height + " m", x, y: height + 16, z};
+  }),
+  { id: "pearl", name: "东方明珠", note: "468 m", x: 0, y: 483, z: 0 },
   { id: "icc", name: "国际会议中心", note: "双球形会议厅", x: -135, y: 62, z: -350 },
   { id: "mall", name: "正大广场", note: "滨江商业", x: -95, y: 62, z: 400 },
   { id: "aquarium", name: "上海海洋水族馆", note: "塔北侧", x: 170, y: 52, z: -400 },

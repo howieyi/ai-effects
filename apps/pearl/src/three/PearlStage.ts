@@ -1,3 +1,5 @@
+import { createDistrict, focusDistrict, track } from "./district";
+import { TOWERS, type Destination, type Shot } from "../data/towers";
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
@@ -86,6 +88,10 @@ export class PearlStage {
   private readonly labels: CSS2DRenderer;
   private readonly sky: Sky;
   private readonly city: City;
+  private readonly district = createDistrict(this.scene);
+  private destination: Destination = "skyline";
+  private immersive = false;
+  private isolated = false;
   private readonly tower: Tower;
   private readonly interiors: Interiors;
   private readonly ring: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
@@ -171,8 +177,46 @@ export class PearlStage {
     this.observer.observe(container);
     this.resize();
     this.applyEnv();
-    this.rig.snap();
+    this.visit("skyline","overview");
     renderer.setAnimationLoop(this.frame);
+  }
+
+  visit(id: Destination, shot: Shot, position = 0): void {
+    window.clearTimeout(this.fadeTimer);
+    this.fadeEl.style.opacity = "0";
+    this.destination = id;
+    this.setIsolated(false);
+    this.floor = null;
+    this.hudKey = "";
+    this.callbacks.onHud?.(null);
+    if (id === "pearl") {
+      this.rig.focusExterior({ ...OVERVIEW,target:new THREE.Vector3(0,OVERVIEW.y,0),theta:4.29 },true);
+      this.rig.exit(0);
+    } else {
+      focusDistrict(this.rig,id,shot,position);
+    }
+  }
+
+  move(position: number): void {
+    const id = this.destination;
+    if (id === "pearl" || id === "skyline") return;
+    const { orbit,x,z } = track(id,position);
+    this.rig.moveEye(orbit,x,z);
+  }
+
+  setIsolated(value: boolean): void {
+    this.isolated = value;
+    this.city.buildings.visible = !value;
+    this.tower.group.visible = !value;
+  }
+
+  inspect(height: number): void {
+    this.rig.inspect(height);
+  }
+
+  setImmersive(value: boolean): void {
+    this.immersive = value;
+    this.resize();
   }
 
   get mode(): ViewMode {
@@ -305,14 +349,15 @@ export class PearlStage {
   private applyEnv(): void {
     const env = this.env;
     this.sky.apply(env);
+    this.district.setNight(env.night);
     this.tower.setNight(env.night);
     this.city.setNight(env.night);
     this.interiors.setNight(env.night);
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(env.fog);
-    fog.density = env.fogDensity;
+    fog.density = env.fogDensity * 2.5;
     this.renderer.toneMappingExposure = env.exposure;
-    this.bloom.strength = env.bloom;
+    this.bloom.strength = env.bloom * 0.7;
     this.bloom.threshold = env.bloomThreshold;
     this.scene.environment = this.sky.envMap(this.time);
   }
@@ -335,8 +380,9 @@ export class PearlStage {
     this.viewH = h;
     const cam = this.rig.camera;
     cam.aspect = w / h;
-    if (w >= WIDE) cam.setViewOffset(w, h, -PANEL_SHIFT, 0, w, h);
-    else cam.clearViewOffset();
+    if (this.immersive) cam.clearViewOffset();
+    else if (w >= WIDE) cam.setViewOffset(w, h, -PANEL_SHIFT, 0, w, h);
+    else cam.setViewOffset(w, h * 0.56, 0, 0, w, h);
     cam.updateProjectionMatrix();
   };
 
@@ -361,6 +407,8 @@ export class PearlStage {
     this.tower.update(this.elapsed);
     this.city.update(dt, this.elapsed);
     this.interiors.turntable.rotation.y = this.restaurantOrbit - this.rig.orbitAngle;
+    const id = this.destination;
+    this.district.show(id === "pearl" || id === "skyline" ? null : id, this.mode === "interior", cam, this.isolated);
     this.updateOverlay();
     this.composer.render();
     this.labels.render(this.scene, cam);
@@ -397,7 +445,7 @@ export class PearlStage {
       const lift = prev !== undefined ? Math.max(0, prev + minGap - y) : 0;
       lastY[tag.side] = y + lift;
       tag.obj.position.set(right.x * r * tag.side, y, right.z * r * tag.side);
-      tag.obj.visible = exterior && !flying && !underPanel(tag.obj);
+      tag.obj.visible = !this.immersive && this.destination === "pearl" && exterior && !flying && !underPanel(tag.obj);
       tag.el.classList.toggle("is-active", tag.spec.id === this.floor);
       const dx = tag.side * 24;
       const dy = -lift * pxPerMeter;
@@ -409,9 +457,12 @@ export class PearlStage {
     }
 
     const showMarks = exterior ? this.rig.distance > 420 : true;
-    for (const mark of this.marks) mark.visible = showMarks && !flying && !underPanel(mark);
+    this.marks.forEach((mark,i) => {
+      mark.visible = !this.immersive && this.destination === "pearl" && LANDMARKS[i]?.id !== "pearl"
+        && showMarks && !flying && !underPanel(mark);
+    });
 
-    this.ring.visible = exterior && spec !== null && !flying;
+    this.ring.visible = !this.immersive && exterior && spec !== null && !flying;
     if (spec) {
       this.ring.position.y = spec.focus.y;
       this.ring.scale.setScalar(spec.focus.radius + 5);
@@ -427,7 +478,9 @@ export class PearlStage {
     if (now - this.hudAt < 0.12) return;
     this.hudAt = now;
     const spec = this.floor ? FLOOR_BY_ID[this.floor] : null;
-    if (this.rig.mode !== "interior" || this.rig.flying || !spec) {
+    const id = this.destination;
+    const deck = id === "pearl" || id === "skyline" ? spec?.height : TOWERS[id].deck;
+    if (this.rig.mode !== "interior" || this.rig.flying || deck === undefined) {
       if (this.hudShown) {
         this.hudShown = false;
         this.hudKey = "";
@@ -443,6 +496,7 @@ export class PearlStage {
     let bestDiff = half;
     let bestDist = 0;
     for (const lm of LANDMARKS) {
+      if (lm.id === id) continue;
       const dx = lm.x - cam.position.x;
       const dz = lm.z - cam.position.z;
       const bearing = Math.atan2(dx, -dz) / DEG;
@@ -453,12 +507,12 @@ export class PearlStage {
         bestDist = Math.hypot(dx, dz);
       }
     }
-    const key = `${spec.id}|${Math.round(heading / 2)}|${best?.id ?? ""}`;
+    const key = `${id}|${deck}|${Math.round(heading / 2)}|${best?.id ?? ""}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
     this.hudShown = true;
     this.callbacks.onHud?.({
-      altitude: spec.height,
+      altitude: deck,
       heading,
       landmark: best?.name ?? null,
       note: best?.note ?? null,
@@ -482,6 +536,7 @@ export class PearlStage {
       else if (mat) disposeMaterial(mat);
     });
     this.sky.dispose();
+    this.bloom.dispose();
     this.composer.dispose();
     this.renderer.dispose();
     this.canvas.remove();

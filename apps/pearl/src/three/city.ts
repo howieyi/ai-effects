@@ -1,3 +1,4 @@
+import { TOWERS } from "../data/towers";
 import * as THREE from "three";
 import { MeshBuilder } from "./builder";
 import {
@@ -19,6 +20,7 @@ const TILE_V = FLOOR_H * 16;
 export interface City {
   group: THREE.Group;
   river: River;
+  buildings: THREE.Group;
   update(dt: number, elapsed: number): void;
   setNight(night: number): void;
 }
@@ -29,112 +31,12 @@ interface Reserved {
   r: number;
 }
 
-interface Level {
-  y: number;
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-}
-
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
-/** 由若干水平截面叠成的棱柱（四个侧面 + 顶面），用于收分、开口的塔楼 */
-function prism(b: MeshBuilder, levels: Level[], color: THREE.Color, m: THREE.Matrix4): void {
-  const pt = (x: number, y: number, z: number) => v(x, y, z).applyMatrix4(m);
-  for (let i = 0; i + 1 < levels.length; i++) {
-    const a = levels[i]!;
-    const c = levels[i + 1]!;
-    const h = c.y - a.y;
-    const side = (
-      p0: THREE.Vector3,
-      p1: THREE.Vector3,
-      p2: THREE.Vector3,
-      p3: THREE.Vector3,
-      u: number,
-      width: number,
-    ) =>
-      b.quad(p0, p1, p2, p3, [u, a.y], [u + width, a.y], [u + width, a.y + h], [u, a.y + h], color);
-    side(pt(a.x1, a.y, a.z1), pt(a.x1, a.y, a.z0), pt(c.x1, c.y, c.z0), pt(c.x1, c.y, c.z1), a.z1, a.z1 - a.z0);
-    side(pt(a.x0, a.y, a.z0), pt(a.x0, a.y, a.z1), pt(c.x0, c.y, c.z1), pt(c.x0, c.y, c.z0), a.z0, a.z1 - a.z0);
-    side(pt(a.x0, a.y, a.z1), pt(a.x1, a.y, a.z1), pt(c.x1, c.y, c.z1), pt(c.x0, c.y, c.z1), a.x0, a.x1 - a.x0);
-    side(pt(a.x1, a.y, a.z0), pt(a.x0, a.y, a.z0), pt(c.x0, c.y, c.z0), pt(c.x1, c.y, c.z0), a.x1, a.x1 - a.x0);
-  }
-  const t = levels[levels.length - 1]!;
-  b.quad(pt(t.x0, t.y, t.z1), pt(t.x1, t.y, t.z1), pt(t.x1, t.y, t.z0), pt(t.x0, t.y, t.z0), [0, 0], [0, 0], [0, 0], [0, 0], color);
-}
-
-/** 上海中心大厦：圆角三角截面、约 112° 扭转、向上收分，顶部斜切 */
-function shanghaiTower(b: MeshBuilder, cx: number, cz: number, H: number, color: THREE.Color): void {
-  const cols = 48;
-  const rows = 44;
-  const rings: THREE.Vector3[][] = [];
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows;
-    const scale = THREE.MathUtils.lerp(1, 0.5, Math.pow(t, 1.2));
-    const twist = t * 1.95;
-    const ring: THREE.Vector3[] = [];
-    for (let j = 0; j <= cols; j++) {
-      const a = (j / cols) * Math.PI * 2;
-      const r = 44 * (1 + 0.13 * Math.cos(3 * a)) * scale;
-      const crown = 30 * (0.5 - 0.5 * Math.cos(a - 0.8));
-      ring.push(v(cx + r * Math.cos(a + twist), t * (H - crown), cz + r * Math.sin(a + twist)));
-    }
-    rings.push(ring);
-  }
-  b.grid(rings, color, (_i, j, p) => [(j / cols) * 260, p.y]);
-  const top = rings[rows]!;
-  const apex = v(cx, H - 15, cz);
-  for (let j = 0; j < cols; j++) {
-    b.quad(top[j + 1]!, top[j]!, apex, apex, [0, 0], [0, 0], [0, 0], [0, 0], color);
-  }
-}
-
-/** 环球金融中心：方形塔身向上收成薄片，顶部开梯形洞口 */
-function swfc(b: MeshBuilder, cx: number, cz: number, H: number, rot: number, color: THREE.Color): void {
-  const hw = 29;
-  const m = new THREE.Matrix4().makeRotationY(rot).setPosition(cx, 0, cz);
-  const thick = (y: number) =>
-    hw * THREE.MathUtils.lerp(1, 0.2, THREE.MathUtils.smoothstep(y, 330, H));
-  const body: Level[] = [];
-  for (let y = 0; y <= 424; y += 16) body.push({ y, x0: -hw, x1: hw, z0: -thick(y), z1: thick(y) });
-  body.push({ y: 424, x0: -hw, x1: hw, z0: -thick(424), z1: thick(424) });
-  prism(b, body, color, m);
-  const leg = (sign: number) => {
-    const levels: Level[] = [];
-    for (let y = 424; y <= 470; y += 11.5) {
-      const inner = THREE.MathUtils.lerp(17, 10.5, (y - 424) / 46);
-      const x0 = sign > 0 ? inner : -hw;
-      const x1 = sign > 0 ? hw : -inner;
-      levels.push({ y, x0, x1, z0: -thick(y), z1: thick(y) });
-    }
-    prism(b, levels, color, m);
-  };
-  leg(1);
-  leg(-1);
-  const beam: Level[] = [];
-  for (let y = 470; y <= H; y += 11) beam.push({ y, x0: -hw, x1: hw, z0: -thick(y), z1: thick(y) });
-  prism(b, beam, color, m);
-}
-
-/** 金茂大厦：逐层收分的塔身 + 塔冠 + 尖顶 */
-function jinMao(b: MeshBuilder, cx: number, cz: number, rot: number, color: THREE.Color): void {
-  const tiers: [number, number][] = [
-    [0, 54], [52, 52], [104, 50], [150, 47.5], [190, 45], [226, 42], [258, 39],
-    [286, 36], [310, 33], [330, 30], [347, 27], [361, 24], [372, 21],
-  ];
-  tiers.forEach(([y, w], i) => {
-    const next = tiers[i + 1];
-    const h = (next ? next[0] : 381) - y;
-    b.box(cx, cz, w, w, h, rot, color, y, i * 7, i * 3);
-  });
-  b.box(cx, cz, 15, 15, 11, rot, color, 381);
-  b.box(cx, cz, 9, 9, 8, rot, color, 392);
-  b.box(cx, cz, 2.6, 2.6, 20.5, rot, color, 400);
-}
 
 export function createCity(): City {
   const group = new THREE.Group();
+  const buildings = new THREE.Group();
+  group.add(buildings);
   const rnd = mulberry32(19940501);
   const river = new River();
   const facade = createFacadeTextures();
@@ -200,9 +102,7 @@ export function createCity(): City {
   const avz = (bz - az) / avLen;
 
   const reserved: Reserved[] = [
-    { x: 1150, z: 1050, r: 78 },
-    { x: 1300, z: 720, r: 64 },
-    { x: 980, z: 640, r: 60 },
+    ...Object.values(TOWERS).map(({x,z}) => ({x,z,r: 104})),
     { x: -135, z: -350, r: 96 },
     { x: -95, z: 400, r: 108 },
     { x: 170, z: -400, r: 92 },
@@ -210,7 +110,7 @@ export function createCity(): City {
   // 陆家嘴的几座高层（x, z, 面宽, 进深, 高度）
   const towers: [number, number, number, number, number][] = [
     [330, 260, 46, 46, 248],
-    [520, 790, 50, 44, 268],
+    [430, 870, 50, 44, 268],
     [770, 300, 44, 44, 220],
     [430, -190, 42, 48, 198],
     [190, 640, 44, 44, 176],
@@ -265,7 +165,12 @@ export function createCity(): City {
         if (rnd() < tall) h += tallAdd * (0.45 + rnd() * 0.55);
         const rot = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.12;
         target.box(x, z, w, d, h, rot, tint(pick(rnd, tints)), 0, Math.floor(rnd() * 16) * BAY, Math.floor(rnd() * 16) * FLOOR_H);
-        if (h > 150) tallTops.push(x, h + 4, z);
+        if (target === glass) {
+          // Rooftop service enclosures and setback parapets break up the distant silhouettes.
+          target.box(x, z, w * 0.78, d * 0.78, 3, rot, tint("#708396"), h);
+          target.box(x, z, w * 0.4, d * 0.54, 5, rot, tint("#49586a"), h+3);
+        }
+        if (h > 150) tallTops.push(x, h + 9, z);
       }
     }
   };
@@ -285,9 +190,6 @@ export function createCity(): City {
   }
 
   // 地标
-  shanghaiTower(glass, 1150, 1050, 632, tint("#9fc3dd"));
-  swfc(glass, 1300, 720, 492, 0.35, tint("#8fb2cf"));
-  jinMao(glass, 980, 640, 0.2, tint("#b3bcc6"));
   gen.box(-95, 400, 170, 80, 48, 0.05, tint("#d8d2c6")); // 正大广场
   gen.box(-135, -350, 130, 46, 26, 0.927, tint("#c9d2d8")); // 国际会议中心基座（长轴沿江）
   gen.box(170, -400, 120, 80, 30, 0.1, tint("#b9c7c9")); // 上海海洋水族馆
@@ -303,7 +205,7 @@ export function createCity(): City {
   );
   pyramid.rotation.y = Math.PI / 4 + 0.1;
   pyramid.position.set(170, 40, -400);
-  group.add(domeA, domeB, pyramid);
+  buildings.add(domeA, domeB, pyramid);
 
   // 外滩：沿浦西岸线的一排历史建筑
   const sSouth = river.arcNear(-470, 1500);
@@ -341,7 +243,7 @@ export function createCity(): City {
   ] as const) {
     const g = builder.build(smooth);
     scaleUV(g);
-    group.add(new THREE.Mesh(g, mat));
+    buildings.add(new THREE.Mesh(g, mat));
   }
 
   // ---------- 世纪大道与路灯 ----------
@@ -394,7 +296,7 @@ export function createCity(): City {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  group.add(new THREE.Points(beaconGeo, beaconMat));
+  buildings.add(new THREE.Points(beaconGeo, beaconMat));
 
   // ---------- 游船 ----------
   const hullMat = new THREE.MeshStandardMaterial({ color: "#f2f4f6", roughness: 0.6 });
@@ -432,6 +334,7 @@ export function createCity(): City {
   return {
     group,
     river,
+    buildings,
     update(dt, elapsed) {
       for (const b of boats) {
         b.s += b.speed * dt;
@@ -451,9 +354,9 @@ export function createCity(): City {
     },
     setNight(n) {
       night = n;
-      glassMat.emissiveIntensity = n * 1.5;
-      genMat.emissiveIntensity = n * 1.1;
-      bundMat.emissiveIntensity = n * 0.95;
+      glassMat.emissiveIntensity = n * 0.52;
+      genMat.emissiveIntensity = n * 0.32;
+      bundMat.emissiveIntensity = n * 0.56;
       boatGlow.emissiveIntensity = n * 2.4;
       lampMat.opacity = n * 0.9;
       waterMat.color.lerpColors(waterDay, waterNight, n);

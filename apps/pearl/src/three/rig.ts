@@ -2,8 +2,7 @@ import * as THREE from "three";
 import type { ViewMode } from "../data/floors";
 
 const clamp = THREE.MathUtils.clamp;
-const damp = (cur: number, goal: number, rate: number, dt: number) =>
-  goal + (cur - goal) * Math.exp(-rate * dt);
+const damp = (cur: number, goal: number, rate: number, dt: number) => goal + (cur - goal) * Math.exp(-rate * dt);
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export interface ExteriorShot {
@@ -13,6 +12,8 @@ export interface ExteriorShot {
   /** 与竖直方向的夹角 */
   phi: number;
   minRadius: number;
+  theta?: number;
+  envelope?: { height: number; radius: number };
 }
 
 export interface InteriorShot {
@@ -55,7 +56,9 @@ export class CameraRig {
   private radius = 980;
   private gRadius = 980;
   private minRadius = 260;
+  private envelope: ExteriorShot["envelope"];
 
+  private readonly origin = new THREE.Vector3();
   private eyeRadius = 20;
   private eyeY = 0;
   private orbit = Math.PI;
@@ -116,7 +119,7 @@ export class CameraRig {
     const a = this.gOrbit;
     const yaw = Math.atan2(Math.cos(a), -Math.sin(a)) + this.gYawOff;
     const cp = Math.cos(this.gPitch);
-    out.pos.set(Math.cos(a) * this.eyeRadius, this.eyeY, Math.sin(a) * this.eyeRadius);
+    out.pos.set(Math.cos(a) * this.eyeRadius, this.eyeY, Math.sin(a) * this.eyeRadius).add(this.origin);
     out.look.set(
       out.pos.x + Math.sin(yaw) * cp * 40,
       out.pos.y + Math.sin(this.gPitch) * 40,
@@ -136,11 +139,15 @@ export class CameraRig {
 
   /** 外观：把环绕中心、距离和俯仰移到新机位（方位角保持不变） */
   focusExterior(shot: ExteriorShot, snap = false): void {
+    this.idle = 0;
+    if (shot.theta !== undefined) this.gTheta = shot.theta;
     this.gTarget.copy(shot.target);
     this.gRadius = shot.radius;
     this.gPhi = shot.phi;
     this.minRadius = shot.minRadius;
+    this.envelope = shot.envelope;
     if (snap) {
+      this.theta = this.gTheta;
       this.target.copy(this.gTarget);
       this.radius = this.gRadius;
       this.phi = this.gPhi;
@@ -148,19 +155,33 @@ export class CameraRig {
   }
 
   /** 观景：设置站位与初始朝向 */
-  setInterior(shot: InteriorShot, snap: boolean): void {
+  setInterior(shot: InteriorShot, snap: boolean, x = 0, z = 0, yawOffset = 0): void {
+    this.origin.set(x, 0, z);
     this.eyeRadius = shot.radius;
     this.eyeY = shot.y;
     this.gOrbit = shot.orbit;
     this.gPitch = shot.pitch;
     this.gFov = shot.fov;
-    this.gYawOff = 0;
+    this.gYawOff = yawOffset;
     if (snap) {
       this.orbit = this.gOrbit;
       this.pitch = this.gPitch;
       this.fov = this.gFov;
-      this.yawOff = 0;
+      this.yawOff = yawOffset;
     }
+  }
+
+  inspect(height: number): void {
+    this.idle = 0;
+    this.gTarget.y = height;
+    this.minRadius = 85;
+    this.gRadius = Math.min(158, this.gRadius);
+    this.gPhi = 1.41;
+  }
+
+  moveEye(orbit: number, x: number, z: number): void {
+    this.gOrbit = orbit;
+    this.origin.set(x, 0, z);
   }
 
   enter(duration: number): void {
@@ -223,17 +244,23 @@ export class CameraRig {
       this.gRadius = clamp(this.gRadius, this.minRadius, 4500);
       // 不让镜头钻到地面以下
       const maxPhi = Math.acos(clamp((3 - this.gTarget.y) / this.gRadius, -1, 1));
-      this.gPhi = clamp(this.gPhi, 0.12, maxPhi);
+      this.gPhi = clamp(this.gPhi, 0.035, maxPhi);
       this.target.lerp(this.gTarget, 1 - Math.exp(-4 * dt));
       this.theta = damp(this.theta, this.gTheta, 7, dt);
       this.phi = damp(this.phi, this.gPhi, 7, dt);
       this.radius = damp(this.radius, this.gRadius, 4, dt);
       this.fov = damp(this.fov, 42, 5, dt);
-      const sp = Math.sin(this.phi);
+      // Keep the orbit outside the facade when looking up or down at close range.
+      const y = Math.max(3, this.target.y + this.radius * Math.cos(this.phi));
+      const clearance = this.envelope
+        ? this.envelope.radius *
+          (1 - THREE.MathUtils.smoothstep(y, this.envelope.height + 3, this.envelope.height + 55))
+        : 0;
+      const horizontal = Math.max(clearance, this.radius * Math.sin(this.phi));
       cam.position.set(
-        this.target.x + this.radius * sp * Math.sin(this.theta),
-        this.target.y + this.radius * Math.cos(this.phi),
-        this.target.z + this.radius * sp * Math.cos(this.theta),
+        this.target.x + horizontal * Math.sin(this.theta),
+        y,
+        this.target.z + horizontal * Math.cos(this.theta),
       );
       cam.near = 1.5;
       cam.lookAt(this.target);
@@ -245,7 +272,9 @@ export class CameraRig {
       this.fov = damp(this.fov, this.gFov, 6, dt);
       const yaw = Math.atan2(Math.cos(this.orbit), -Math.sin(this.orbit)) + this.yawOff;
       const cp = Math.cos(this.pitch);
-      cam.position.set(Math.cos(this.orbit) * this.eyeRadius, this.eyeY, Math.sin(this.orbit) * this.eyeRadius);
+      cam.position
+        .set(Math.cos(this.orbit) * this.eyeRadius, this.eyeY, Math.sin(this.orbit) * this.eyeRadius)
+        .add(this.origin);
       tmp.set(
         cam.position.x + Math.sin(yaw) * cp * 40,
         cam.position.y + Math.sin(this.pitch) * 40,
@@ -293,11 +322,11 @@ export class CameraRig {
     }
     if (this.mode === "exterior") {
       this.gTheta -= dx * 0.0052;
-      this.gPhi = clamp(this.gPhi - dy * 0.0052, 0.12, 1.62);
+      this.gPhi = clamp(this.gPhi - dy * 0.0052, 0.035, Math.PI - 0.035);
     } else {
       const k = 0.0034 * (this.fov / 70);
       this.gYawOff -= dx * k;
-      this.gPitch = clamp(this.gPitch + dy * k, -1.25, 1.0);
+      this.gPitch = clamp(this.gPitch + dy * k, -1.55, 1.55);
     }
   };
 

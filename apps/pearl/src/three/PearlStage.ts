@@ -1,3 +1,5 @@
+import {daylight} from "./daylight";
+import {createWayfinding,type PickLandmark} from "./wayfinding";
 import { createDistrict, focusDistrict } from "./district";
 import type { Location, RoomSpec } from "./walk";
 import { type Destination, type Shot } from "../data/towers";
@@ -34,6 +36,7 @@ export interface HudState {
 export interface PearlCallbacks {
   /** 点击了塔上的楼层标签 */
   onPickFloor?: (id: FloorId) => void;
+  onLandmark?: PickLandmark;
   onWalk?: (pos: Location) => void;
   onHud?: (hud: HudState | null) => void;
 }
@@ -80,8 +83,10 @@ export class PearlStage {
   private readonly rig: CameraRig;
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  private readonly guides:ReturnType<typeof createWayfinding>;
   private readonly labels: CSS2DRenderer;
   private readonly sky: Sky;
+  private readonly daylight:ReturnType<typeof daylight>;
   private readonly city: City;
   private readonly district = createDistrict(this.scene);
   private destination: Destination = "skyline";
@@ -135,13 +140,14 @@ export class PearlStage {
     this.rig = new CameraRig(canvas);
     this.rig.reducedMotion = this.reduced.matches;
 
-    this.scene.fog = new THREE.FogExp2("#c3d8ea", 0.00011);
+    this.scene.fog = new THREE.FogExp2("#c1d2df", 0.00012);
     this.sky = createSky(renderer);
     this.city = createCity();
     this.tower = createTower();
     this.interiors = createInteriors();
     this.scene.add(this.sky.group, this.sky.lights, this.city.group, this.tower.group, this.interiors.group);
 
+    this.daylight=daylight(renderer,this.scene,this.sky,this.district,this.city.group,this.city.buildings,this.tower.group);
     this.ring = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.016, 8, 128),
       new THREE.MeshBasicMaterial({
@@ -168,6 +174,7 @@ export class PearlStage {
     this.labels.domElement.className = "pearl-labels";
     labelLayer.appendChild(this.labels.domElement);
 
+    this.guides=createWayfinding(labelLayer,(...args)=>callbacks.onLandmark?.(...args));
     this.observer = new ResizeObserver(this.resize);
     this.observer.observe(container);
     this.resize();
@@ -237,9 +244,38 @@ export class PearlStage {
     else this.exit();
   }
 
-  /** 0 白天，0.5 黄昏，1 夜晚 */
-  setTime(t: number): void {
+  /** 0 白天，0.5 黄昏，1 夜晚；snap = 不做过渡，直接到位 */
+  setTime(t: number, snap = false): void {
     this.timeGoal = THREE.MathUtils.clamp(t, 0, 1);
+    if (!snap) return;
+    this.time = this.timeGoal;
+    blendEnv(this.env, this.time);
+    this.applyEnv();
+  }
+
+  /** 直接指定外观机位（调试与截图用）：角度为弧度，坐标与半径为米 */
+  debugShot(shot: {
+    theta: number;
+    phi: number;
+    radius: number;
+    x: number;
+    y: number;
+    z: number;
+  }): void {
+    this.destination = "skyline";
+    this.district.select(null);
+    this.floor = null;
+    this.rig.focusExterior(
+      {
+        target: new THREE.Vector3(shot.x, shot.y, shot.z),
+        radius: shot.radius,
+        phi: shot.phi,
+        minRadius: 60,
+        theta: shot.theta,
+      },
+      true,
+    );
+    this.rig.exit(0);
   }
 
   private enter(): void {
@@ -348,7 +384,7 @@ export class PearlStage {
     this.interiors.setNight(env.night);
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(env.fog);
-    fog.density = env.fogDensity * 2.5;
+    fog.density = env.fogDensity;
     this.renderer.toneMappingExposure = env.exposure;
     this.bloom.strength = env.bloom * 0.7;
     this.bloom.threshold = env.bloomThreshold;
@@ -397,7 +433,7 @@ export class PearlStage {
     if (this.rig.walker) this.callbacks.onWalk?.(this.rig.walker);
     const cam = this.rig.camera;
     cam.updateMatrixWorld();
-    this.sky.follow(cam);
+    this.district.update(dt);
     this.tower.update(this.elapsed);
     this.city.update(dt, this.elapsed);
     this.interiors.turntable.rotation.y = this.restaurantOrbit - this.rig.orbitAngle;
@@ -408,6 +444,9 @@ export class PearlStage {
       cam,
       this.isolated,
     );
+    this.daylight.update(this.time,this.timeGoal,this.mode==="interior"||this.rig.flying,this.isolated);
+    this.sky.follow(cam);
+    this.guides.update(cam,id,!this.immersive&&this.mode==="exterior",this.viewW,this.viewH);
     this.updateOverlay();
     this.composer.render();
     this.labels.render(this.scene, cam);
@@ -532,6 +571,7 @@ export class PearlStage {
     this.observer.disconnect();
     this.reduced.removeEventListener("change", this.onMotion);
     window.clearTimeout(this.fadeTimer);
+    this.guides.dispose();
     this.rig.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
@@ -540,6 +580,7 @@ export class PearlStage {
       if (Array.isArray(mat)) mat.forEach(disposeMaterial);
       else if (mat) disposeMaterial(mat);
     });
+    this.daylight.dispose();
     this.sky.dispose();
     this.bloom.dispose();
     this.composer.dispose();

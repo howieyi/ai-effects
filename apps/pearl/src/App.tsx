@@ -22,22 +22,49 @@ const TIMES: { id: TimeOfDay; label: string }[] = [
 
 const ORDER: (FloorId | null)[] = [null, ...FLOORS.map((f) => f.id)];
 
+/**
+ * 地址栏参数（深链与截图用）：
+ * ?view=skyline|pearl|jinmao|swfc|shanghai  &shot=overview|base|crown
+ * &time=day|dusk|night  &ui=0 收起导览
+ * &cam=theta,phi,radius,x,y,z 直接指定外观机位（弧度 / 米）
+ */
+function queryState() {
+  const query = new URLSearchParams(window.location.search);
+  const view = query.get("view");
+  const destination: Destination =
+    view === "pearl" || view === "jinmao" || view === "swfc" || view === "shanghai" ? view : "skyline";
+  const shotParam = query.get("shot");
+  const shot: Shot = shotParam === "base" || shotParam === "crown" ? shotParam : "overview";
+  const timeParam = query.get("time");
+  const time: TimeOfDay = timeParam === "dusk" || timeParam === "night" ? timeParam : "day";
+  const cam = (query.get("cam") ?? "").split(",").map(Number);
+  return {
+    destination,
+    shot,
+    time,
+    immersive: query.get("ui") === "0",
+    cam: cam.length === 6 && cam.every((n) => Number.isFinite(n)) ? cam : null,
+  };
+}
+
+const INITIAL = queryState();
+
 export function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const engine = useRef<PearlStage | null>(null);
-  const [destination, setDestination] = useState<Destination>("skyline");
-  const [shot, setShot] = useState<Shot>("overview");
+  const [destination, setDestination] = useState<Destination>(INITIAL.destination);
+  const [shot, setShot] = useState<Shot>(INITIAL.shot);
   const [inspection, setInspection] = useState<number | null>(null);
   const [room, setRoom] = useState<RoomSpec>();
   const location = useRef<Location | null>(null);
   const rooms = destination === "skyline" || destination === "pearl" ? [] : ROOMS[destination];
   const [isolated, setIsolated] = useState(false);
-  const [immersive, setImmersive] = useState(false);
+  const [immersive, setImmersive] = useState(INITIAL.immersive);
   const tower = destination === "skyline" || destination === "pearl" ? null : TOWERS[destination];
   const [floor, setFloor] = useState<FloorId | null>(null);
   const [mode, setMode] = useState<ViewMode>("exterior");
-  const [time, setTime] = useState<TimeOfDay>("day");
+  const [time, setTime] = useState<TimeOfDay>(INITIAL.time);
   const [hud, setHud] = useState<HudState | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -47,12 +74,20 @@ export function App() {
     if (!el || !labels) return;
     const stage = new PearlStage(el, labels, {
       onPickFloor: (id) => setFloor(id),
+      onLandmark:visit,
       onHud: setHud,
       onWalk: (pos) => {
         location.current = pos;
       },
     });
     engine.current = stage;
+    stage.visit(INITIAL.destination, INITIAL.shot);
+    stage.setTime(TIME_VALUE[INITIAL.time], true);
+    if (INITIAL.immersive) stage.setImmersive(true);
+    if (INITIAL.cam) {
+      const [theta, phi, radius, x, y, z] = INITIAL.cam as [number, number, number, number, number, number];
+      stage.debugShot({ theta, phi, radius, x, y, z });
+    }
     setReady(true);
     return () => {
       stage.dispose();
@@ -261,7 +296,7 @@ export function App() {
                     (shot === "crown"
                       ? (tower.deck + tower.height) / 2
                       : shot === "base"
-                        ? 26
+                        ? 10
                         : tower.height * 0.48)
                   }
                   onChange={(e) => {
@@ -379,7 +414,7 @@ export function App() {
           ? "摇杆行走 · 滚轮缩放 · Esc 返回"
           : mode === "interior"
             ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外"
-            : "拖动环绕 · 滚轮或双指缩放"}
+            : destination==="skyline"?"点楼名查看建筑 · 拖动环绕 · 滚轮缩放":destination==="pearl"?"拖动环绕 · 滚轮或双指缩放":"点击楼层标签进入漫游 · 拖动环绕 · 滚轮缩放"}
       </p>
 
       {!ready && <div className="loading">正在搭建场景…</div>}

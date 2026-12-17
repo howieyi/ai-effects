@@ -25,6 +25,9 @@ export function createDistrict(scene: THREE.Scene) {
   const rooms = new Map<RoomSpec, THREE.Group>();
   let current: THREE.Group | null = null;
   return {
+    models,
+    plazas:sites.group,
+    update:(dt:number)=>sites.update(dt),
     select(id: TowerId | null, spec?: RoomSpec) {
       if (current) current.visible = false;
       current = null;
@@ -80,15 +83,15 @@ export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Sho
   const t = TOWERS[id];
   const base = shot === "base",
     crown = shot === "crown";
-  const y = base ? 26 : crown ? (t.deck + t.height) / 2 : t.height * 0.48;
+  const y = base ? 10 : crown ? (t.deck + t.height) / 2 : t.height * 0.48;
   rig.focusExterior(
     {
       target: new THREE.Vector3(t.x, y, t.z),
-      radius: base ? 128 : crown ? 188 : t.height * 1.68,
+      radius: base ? (id==="shanghai"?110:96) : crown ? 188 : t.height * 1.68,
       minRadius: crown ? 68 : 85,
       envelope: { height: t.height, radius: id === "shanghai" ? 68 : 47 },
-      phi: base ? 1.46 : crown ? 1.21 : 1.12,
-      theta: id === "swfc" ? 1.28 : id === "jinmao" ? 3.72 : 0.69,
+      phi: base ? 1.49 : crown ? 1.21 : 1.12,
+      theta: base ? {jinmao:3.36,swfc:1.835,shanghai:1.134}[id] : id === "swfc" ? 1.28 : id === "jinmao" ? 3.72 : 0.69,
     },
     true,
   );

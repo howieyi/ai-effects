@@ -58,7 +58,7 @@ function exterior(group: THREE.Group) {
     glass = new MeshBuilder(),
     lights = new MeshBuilder();
   const rng = mulberry32(8808);
-  const panes = ["#49677a", "#526e7c", "#465a69", "#7592a0"].map((hex) => new THREE.Color(hex));
+  const panes = ["#41505b", "#58646b", "#495766", "#67767c"].map((hex) => new THREE.Color(hex));
   // 下部办公层、上部酒店、塔冠。退台标高与进深按照片估算，单位米。
   const heights = [0, 66, 114, 158, 198, 231, 260, 284, 305, 322, 336, 346, 355, 363, 370, 376, 382];
   const radii = [30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 18, 16, 14, 11, 8];
@@ -80,17 +80,24 @@ function exterior(group: THREE.Group) {
           Y = base + (h * (row + 1)) / rows;
         beam(trim, steel, a, r, y, w * 2, 0.38, 0.56);
         beam(trim, silver, a, r + 0.21, y + 0.46, w * 2, 0.12, 0.12);
+        beam(trim, dark, a, r + 0.14, Y - 0.27, w * 2, 0.26, 0.27);
+        beam(trim, steel, a, r + 0.075, Y - 0.94, w * 2, 0.14, 0.055);
         for (let j = 0; j < bays; j++) {
           const x = j * dx - w;
           const lit = rng() < (k < 4 ? 0.22 : 0.36);
-          const tint = lit ? (rng() > 0.26 ? warm : frost) : panes[Math.floor(rng() * panes.length)]!;
-          face(
-            lit ? lights : glass,
-            tint,
+          // The left half of the emissive atlas represents unlit offices.
+          const u = lit ? 0.5 : 0;
+          const tint = panes[Math.floor(rng() * panes.length)]!;
+          glass.quad(
             polar(a, r, y + 0.48, x),
             polar(a, r, y + 0.48, x + dx),
             polar(a, r, Y, x + dx),
             polar(a, r, Y, x),
+            [u, 0],
+            [u + 0.5, 0],
+            [u + 0.5, 1],
+            [u, 1],
+            tint,
           );
         }
       }
@@ -111,6 +118,12 @@ function exterior(group: THREE.Group) {
         }
         beam(lights, frost, a, r + 2.58, base, 0.25, 0.1, h + 1.4);
       }
+      // Deep shadow lines below each projecting cornice and stepped end caps.
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 3; j++) {
+          beam(trim, silver, a, r + 0.82, top - 3.4, 0.28, 1.5, 3.55 + j * 0.38, side * (w - 0.7 - j * 0.48));
+        }
+      }
       for (let j = 0; j < 3; j++) {
         beam(trim, silver, a, r, top - 1.82 + j * 0.72, 2 * w + j * 0.53, 1.6 + 0.72 * j, 0.37);
       }
@@ -121,26 +134,77 @@ function exterior(group: THREE.Group) {
       }
     }
   }
-  // 镂空塔刹与同轴天线。
-  band(trim, steel, 4, 382, 0.36, 420.5, 12);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8;
-    face(
-      lights,
-      warm,
-      polar(a, 8, 382, -0.42),
-      polar(a, 8, 382, 0.42),
-      polar(a, 1, 402, 0.16),
-      polar(a, 1, 402, -0.16),
+  // Tapered open steel spire. Each collar carries eight paired diagonal braces.
+  const bar = new THREE.BoxGeometry().toNonIndexed();
+  const brace = (p: THREE.Vector3, q: THREE.Vector3, width: number) => {
+    const axis = q.clone().sub(p);
+    trim.append(
+      bar,
+      new THREE.Matrix4().compose(
+        p.clone().lerp(q, 0.5),
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize()),
+        new THREE.Vector3(width, axis.length(), width),
+      ),
+      silver,
+      1,
     );
+  };
+  for (let j = 0; j < 8; j++) {
+    const y = 382 + 3 * j,
+      r = 8 - j * 0.84;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8,
+        b = ((i + 1) * tau) / 8;
+      const p = polar(a, r, y),
+        q = polar(b, r, y),
+        P = polar(a, r - 0.84, y + 3),
+        Q = polar(b, r - 0.84, y + 3);
+      brace(p, q, 0.38);
+      brace(p, P, 0.44);
+      brace(p, Q, 0.15);
+      brace(q, P, 0.15);
+    }
+    band(lights, warm, r + 0.22, y + 0.12, r + 0.22, y + 0.24, 8);
   }
-  for (let j = 0; j < 7; j++) band(trim, silver, 8 - j, 382 + j * 3, 8 - j, 382.8 + j * 3, 8);
+  bar.dispose();
+  band(trim, steel, 2.3, 382, 0.46, 420.3, 16);
+  for (let i = 0; i < 6; i++) {
+    const y = 406 + i * 2.25;
+    band(trim, silver, 1.46 - i * 0.15, y, 1.46 - i * 0.15, y + 0.38, 12);
+  }
   band(lights, new THREE.Color("#ff482d"), 0.5, 419.8, 0.5, 420.5, 12);
   finish(group, trim, 0.56, 0.31);
-  finish(group, glass, 0.68, 0.18);
+  const atlas = document.createElement("canvas");
+  atlas.width = 128;
+  atlas.height = 96;
+  const ctx = atlas.getContext("2d")!;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, 128, 96);
+  const gradient = ctx.createLinearGradient(0, 0, 0, 96);
+  gradient.addColorStop(0, "#321b12");
+  gradient.addColorStop(0.25, "#ffedbb");
+  gradient.addColorStop(1, "#c88c58");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(66, 4, 60, 86);
+  ctx.fillStyle = "#291a12";
+  ctx.fillRect(65, 21, 62, 2);
+  for (let i = 0; i < 6; i++) ctx.fillRect(66, 5 + i * 2, 60, 1);
+  const paneMaterial = new THREE.MeshStandardMaterial({
+    metalness: 0.63,
+    roughness: 0.18,
+    vertexColors: true,
+    emissiveMap: new THREE.CanvasTexture(atlas),
+    emissive: 0xffffff,
+    side: THREE.DoubleSide,
+  });
+  paneMaterial.emissiveMap!.colorSpace = THREE.SRGBColorSpace;
+  const curtain = new THREE.Mesh(glass.build(), paneMaterial);
+  curtain.name = "curtain";
+  group.add(curtain);
   const lamps = new THREE.MeshBasicMaterial({ vertexColors: true });
   group.add(new THREE.Mesh(lights.build(), lamps));
   return (night: number) => {
+    paneMaterial.emissiveIntensity = 0.9 * night;
     lamps.color.setRGB(0.12 + night * 0.86, 0.18 + night * 0.55, 0.23 + night * 0.28);
   };
 }

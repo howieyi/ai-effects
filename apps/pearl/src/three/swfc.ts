@@ -39,7 +39,7 @@ function glazing() {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1024;
     const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = lit ? "#000" : "#9eb3c4";
+    ctx.fillStyle = lit ? "#000" : "#7f97a4";
     ctx.fillRect(0, 0, 1024, 1024);
     for (let y = 0; y < 1024; y += 64) {
       let on = false;
@@ -48,12 +48,23 @@ function glazing() {
         if (x % 64 === 0) on = random() < bias;
         if (lit && !on) continue;
         const g = Math.floor(random() * 16);
-        ctx.fillStyle = lit ? (random() < 0.7 ? "#e6f4ff" : "#ffe3b0") : `rgb(${47 + g},${92 + g},${133 + g})`;
+        ctx.fillStyle = lit ? (random() < 0.7 ? "#e6f4ff" : "#ffe3b0") : `rgb(${68 + g},${103 + g},${122 + g})`;
         ctx.fillRect(x + 1, y + 2, 30, 61);
-        ctx.fillStyle = lit ? "#000" : "#284767";
+        ctx.fillStyle = lit ? "#000" : "#2c4858";
         ctx.fillRect(x + 1, y + 48, 30, 14);
         ctx.fillStyle = lit ? "#424150" : "#6991ab";
-        ctx.fillRect(x + 1, y + 2, 30, random() < 0.16 ? 26 : 3);
+        const blind = random() < 0.16 ? 26 : 3;
+        ctx.fillRect(x + 1, y + 2, 30, blind);
+        ctx.fillStyle = lit ? "#09101c" : "#203747";
+        ctx.fillRect(x, y, 1, 64);
+        ctx.fillRect(x + 1, y + 43, 30, 2);
+        ctx.fillRect(x + 1, y + 62, 30, 2);
+        if (blind > 3) for (let j = 4; j < blind; j += 3) ctx.fillRect(x + 1, y + j, 30, 1);
+        if (!lit) {
+          ctx.fillStyle = "#a7c0c8";
+          ctx.fillRect(x + 1, y + 46, 30, 1);
+          ctx.fillRect(x + 1, y + 48, 30, 1);
+        }
       }
     }
     const tex = new THREE.CanvasTexture(canvas);
@@ -66,8 +77,8 @@ function glazing() {
     map: layer(false),
     emissiveMap: layer(true),
     emissive: 0xffffff,
-    roughness: 0.21,
-    metalness: 0.46,
+    roughness: 0.14,
+    metalness: 0.62,
     side: THREE.DoubleSide,
     vertexColors: true,
   });
@@ -107,18 +118,33 @@ export function createSwfc() {
           q = corner(b, side);
         const r = v(open ? side * hole(a) : 0, a, p.z);
         const t = v(open ? side * hole(b) : 0, b, q.z);
-        const uv = (pt: THREE.Vector3) => [Math.abs(pt.x) / 48, pt.y / 72] as const;
+        const uv = (pt: THREE.Vector3) => [pt.x / 48, pt.y / 72] as const;
         glass.quad(r, p, q, t, uv(r), uv(p), uv(q), uv(t), tint);
         const u = v(side * tip, a, 0),
           w = v(side * tip, b, 0);
-        const stair = (pt: THREE.Vector3) => [(Math.abs(pt.z) * Math.SQRT2) / 48, pt.y / 72] as const;
+        const stair = (pt: THREE.Vector3) => [(pt.z * side * Math.SQRT2) / 48, pt.y / 72] as const;
         glass.quad(p, u, w, q, stair(p), stair(u), stair(w), stair(q), tint);
         beam(metal, p, q, 1.08, silver);
         const offset = v(side * 0.18, 0, s * 0.55);
         beam(edge, p.clone().add(offset), q.clone().add(offset), 0.42, white);
+        // The sky bridge and the observation gallery have projecting metal reveals.
+        if (a === 474 || a === 435) {
+          for (const lift of [0.16, 0.48]) {
+            beam(metal, v(0, a + lift, p.z + s * 0.09), v(p.x, a + lift, p.z + s * 0.09), 0.17, silver);
+          }
+          for (let n = 1; n <= 17; n++) {
+            const x = side * n * 1.5;
+            beam(metal, v(x, a, p.z + s * 0.07), v(x, b, q.z + s * 0.07), 0.11, silver);
+          }
+        }
         if (open) {
           beam(edge, r, t, 0.82, silver);
           if (s > 0) {
+            for (const f of [0.25, 0.5, 0.75]) {
+              const start = r.clone().lerp(t, f);
+              start.x -= 0.1 * side;
+              beam(metal, start, v(start.x, start.y, -start.z), 0.21, silver);
+            }
             metal.quad(r, v(r.x, a, -r.z), v(t.x, b, -t.z), t, [0, 0], [1, 0], [1, 1], [0, 1], steel);
           }
         }
@@ -143,11 +169,14 @@ export function createSwfc() {
   for (const y of [439, 472, 491.5]) {
     box(metal, silver, 0, y, 0, y === 491.5 ? 2 * tip : 2 * hole(y), 1, depth(y) * 2);
   }
-  group.add(
-    new THREE.Mesh(glass.build(), facade),
-    new THREE.Mesh(metal.build(), trim),
-    new THREE.Mesh(edge.build(), rim),
-  );
+  // White ribs of the lower bridge roof are visible from above and through the aperture.
+  for (let i = -16; i <= 16; i++) {
+    box(metal, steel, i, 439.55, 0, 0.86, 0.1, 7.4);
+    box(metal, silver, i + 0.48, 439.66, 0, 0.095, 0.26, 7.9);
+  }
+  const curtain = new THREE.Mesh(glass.build(), facade);
+  curtain.name = "curtain";
+  group.add(curtain, new THREE.Mesh(metal.build(), trim), new THREE.Mesh(edge.build(), rim));
   const { room, lining } = gallery();
   return {
     group,

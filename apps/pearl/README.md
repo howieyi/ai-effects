@@ -57,9 +57,29 @@ pnpm dev:pearl   # 在仓库根目录运行，默认端口 5176
 - 下球体直径 50 m，上球体直径 45 m，太空舱直径 16 m，中间 5 个小球。
 - 259 m 悬空观光廊宽 2.15 m、环长约 150 m；263 m 主观光层；267 m 旋转餐厅；351 m 太空舱；90 m 下球体观光层。
 
-以下为示意取值，不是测绘数据：各球体的球心标高、立柱间距、桅杆分段，以及周边楼群的位置、尺寸和数量。外滩建筑群和黄浦江做了简化处理。
+以下为示意取值，不是测绘数据：各球体的球心标高、立柱间距、桅杆分段。
 
 尺寸数据核对自百度百科「东方明珠广播电视塔」条目（<https://baike.baidu.com/item/东方明珠广播电视塔/318179>）与上海广播电视台的景点介绍（<https://www.smg.cn/review/201603/0164124.html>）。
+
+## 城区数据
+
+周边城区的建筑轮廓、道路、绿地、水体和黄浦江中心线来自 [OpenStreetMap](https://www.openstreetmap.org/copyright)，© OpenStreetMap 贡献者，按 [ODbL](https://www.openstreetmap.org/copyright) 授权使用。数据只用作位置与尺寸的校准：楼体、立面贴图、道路和树木仍全部由程序生成，没有引入外部模型或贴图文件。
+
+- 原点是 OSM 里东方明珠轮廓的质心（31.241894, 121.495262），+X 向东、+Z 向南，1 单位 = 1 米。
+- 建筑按轮廓拉伸；高度优先取 OSM 的 `height`，其次是 `building:levels`，再按公开资料补齐知名高楼，其余按类型和占地面积估算。
+- 四座地标的位置和朝向取自 OSM 轮廓，造型仍是手写模型；和平饭店、江海关大楼、汇丰银行大楼旧址、中国银行大楼和上海大厦按公开资料加了屋顶特征。
+- 轮廓范围以外用程序生成的楼群补远景。
+
+更新数据（原始文件写入 `.osm/`，整理结果写入 `src/data/osm.json`）：
+
+```sh
+node scripts/fetch-osm.mjs    # 从 Overpass API 下载，公共实例繁忙时会自动重试
+node scripts/build-osm.mjs    # 投影、分类、估算高度，并输出调试图 .osm/debug.svg
+```
+
+## 截图机位
+
+地址栏参数可以直达指定机位，方便核对渲染效果：`?view=skyline|pearl|jinmao|swfc|shanghai&shot=overview|base|crown&time=day|dusk|night&ui=0`，`&cam=theta,phi,radius,x,y,z` 直接指定外观机位（角度为弧度，其余为米）。`node scripts/shots.mjs 名称=查询串` 用无头 Chrome 把这些机位拍到 `.shots/`。
 
 ## 代码结构
 
@@ -67,6 +87,7 @@ pnpm dev:pearl   # 在仓库根目录运行，默认端口 5176
 src/
   data/floors.ts        楼层与地标数据
   data/towers.ts        三座地标的坐标、高度与观景层参数
+  data/osm.json         由 scripts/build-osm.mjs 生成的城区数据
   three/
     district.ts         楼体切换、取景和室内场景缓存
     rooms.ts            观景层入口、起点和特色机位
@@ -80,12 +101,18 @@ src/
     plazas.ts           楼下广场、绿化、车道与路灯
     tower.ts            塔体外观：塔座、立柱、斜撑、球体、悬空廊、桅杆、广场
     interiors.ts        各层室内：观景厅、旋转餐厅、太空舱
-    river.ts            黄浦江中心线、两岸陆地与水面
-    city.ts             陆家嘴、浦西、外滩的楼群与游船
+    city.ts             城区：真实轮廓的楼体、道路、绿地、水面、行道树与游船
+    facades.ts          程序生成的立面贴图（白天固有色、窗灯、粗糙度 / 金属度、法线）
+    footprints.ts       轮廓拉伸、屋顶设备
+    flat.ts             贴地多边形与带状道路的拼装
     sky.ts              天穹、星空、日光与三个时刻的环境
     rig.ts              镜头：外观环绕、观景环顾、飞行过渡
     PearlStage.ts       舞台：渲染、后期、标签、楼层与时刻的编排
   App.tsx               界面：楼层列表、详情、时刻切换、读数
+scripts/
+  fetch-osm.mjs         下载 OpenStreetMap 原始数据
+  build-osm.mjs         整理成 src/data/osm.json
+  shots.mjs             无头 Chrome 截图
 ```
 
-塔体、室内和城区全部由程序生成，没有外部模型或贴图文件。
+塔体、室内和城区全部由程序生成，没有外部模型或贴图文件；城区的位置与尺寸数据来自 OpenStreetMap。

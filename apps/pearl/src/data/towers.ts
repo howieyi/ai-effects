@@ -1,12 +1,13 @@
-// Approximate local offsets in metres from the Oriental Pearl (+X east, +Z south).
+// 相对东方明珠的平面坐标（米，+X 向东，+Z 向南）。
+// 位置与朝向取自 OpenStreetMap 的建筑轮廓（scripts/build-osm.mjs），东方明珠为原点。
 export const TOWERS = {
   jinmao: {
     name: "金茂大厦",
     short: "金茂",
     en: "Jin Mao Tower",
-    x: 635,
-    z: 493,
-    rotation: 0.22,
+    x: 585,
+    z: 514,
+    rotation: 0,
     height: 420.5,
     floor: 88,
     deck: 340.1,
@@ -18,9 +19,9 @@ export const TOWERS = {
     name: "上海环球金融中心",
     short: "环球金融",
     en: "Shanghai World Financial Center",
-    x: 767,
-    z: 555,
-    rotation: 1.05,
+    x: 739,
+    z: 590,
+    rotation: 0.87,
     height: 492,
     floor: 100,
     deck: 474,
@@ -32,8 +33,8 @@ export const TOWERS = {
     name: "上海中心大厦",
     short: "上海中心",
     en: "Shanghai Tower",
-    x: 598,
-    z: 684,
+    x: 574,
+    z: 698,
     rotation: 0,
     height: 632,
     floor: 118,

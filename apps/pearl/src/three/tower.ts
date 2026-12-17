@@ -44,11 +44,11 @@ function pearlMaterial(
   map: THREE.Texture,
 ): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({
-    color: "#c23a6b",
-    roughness: 0.3,
-    metalness: 0.45,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.25,
+    color: "#b5366a",
+    roughness: 0.34,
+    metalness: 0.4,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.28,
     map,
     emissive: "#ff2f8f",
     emissiveIntensity: 0,
@@ -88,8 +88,8 @@ export function createTower(): Tower {
   panel.repeat.set(20, 10);
   const pearl = pearlMaterial(uniforms, panel);
   const concrete = new THREE.MeshStandardMaterial({
-    color: "#cfd3d8",
-    roughness: 0.82,
+    color: "#a9aeb5",
+    roughness: 0.86,
     metalness: 0.02,
     emissive: "#5b6cff",
     emissiveIntensity: 0,
@@ -266,7 +266,7 @@ export function createTower(): Tower {
 
   // ---------- 城市广场 ----------
   const paving = new THREE.Mesh(
-    flat(new THREE.CircleGeometry(150, 96), 0.2),
+    flat(new THREE.CircleGeometry(112, 96), 0.2),
     new THREE.MeshStandardMaterial({
       map: createPlazaTexture(),
       color: "#c4c4c4",
@@ -277,7 +277,7 @@ export function createTower(): Tower {
     }),
   );
   const lawn = new THREE.Mesh(
-    flat(new THREE.RingGeometry(150, 178, 96), 0.1),
+    flat(new THREE.RingGeometry(112, 128, 96), 0.1),
     new THREE.MeshStandardMaterial({
       color: "#5f8a5a",
       roughness: 1,
@@ -300,8 +300,8 @@ export function createTower(): Tower {
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2;
     const s = 0.8 + ((i * 37) % 10) / 25;
-    const x = Math.cos(a) * 164;
-    const z = Math.sin(a) * 164;
+    const x = Math.cos(a) * 120;
+    const z = Math.sin(a) * 120;
     q.identity();
     scale.set(s, s, s);
     m4.compose(pos.set(x, 1.4 * s, z), q, scale);
@@ -313,8 +313,8 @@ export function createTower(): Tower {
   }
   for (let i = 0; i < 16; i++) {
     const a = ((i + 0.5) / 16) * Math.PI * 2;
-    const x = Math.cos(a) * 128;
-    const z = Math.sin(a) * 128;
+    const x = Math.cos(a) * 98;
+    const z = Math.sin(a) * 98;
     m4.compose(pos.set(x, 4.5, z), q.identity(), one);
     poles.setMatrixAt(i, m4);
     m4.compose(pos.set(x, 9.4, z), q.identity(), one);

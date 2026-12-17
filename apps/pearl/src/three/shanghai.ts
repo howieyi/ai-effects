@@ -106,7 +106,7 @@ export function createShanghai() {
     ctx.fillStyle = "#568aa7";
     ctx.fillRect(0, 0, 1024, 256);
     for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 3 ? "#46748c" : "#6896ac";
+      ctx.fillStyle = i % 3 ? "#56859a" : "#6391a3";
       ctx.fillRect(i * 128, 0, 128, 256);
       ctx.fillStyle = "#c7e4ed";
       ctx.fillRect(i * 128, 0, 6, 256);
@@ -123,11 +123,13 @@ export function createShanghai() {
     transparent: true,
     opacity: 0.68,
     metalness: 0.65,
-    roughness: 0.19,
+    roughness: 0.145,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  group.add(new THREE.Mesh(outer.build(true), glass));
+  const curtain = new THREE.Mesh(outer.build(true), glass);
+  curtain.name = "curtain";
+  group.add(curtain);
 
   for (let i = 0; i < cols; i++) {
     const u = i / cols;
@@ -147,6 +149,60 @@ export function createShanghai() {
   frame.grid([ring(crown), ring(crown, -1)], steel, () => [0, 0]);
   drum(decks, 13, 583, 10, slate);
   drum(decks, 13.3, 593, 0.8, steel);
+  // L129 roof plant and perimeter trusses. Interpretive geometry based on
+  // CTBUH "Structural Design Challenges of Shanghai Tower", crown section.
+  const bar = new THREE.BoxGeometry().toNonIndexed();
+  const member = (p: THREE.Vector3, q: THREE.Vector3, width: number, paint: THREE.Color) => {
+    const axis = q.clone().sub(p);
+    frame.append(
+      bar,
+      new THREE.Matrix4().compose(
+        p.clone().lerp(q, 0.5),
+        new THREE.Quaternion().setFromUnitVectors(UP, axis.clone().normalize()),
+        new THREE.Vector3(width, axis.length(), width),
+      ),
+      paint,
+      1,
+    );
+  };
+  for (let i = 0; i < 36; i++) {
+    const u = i / 36,
+      v = (i + 1) / 36;
+    const cap = crown(u) - 0.65;
+    const foot = shell(u, 583, -0.55),
+      head = shell(u, cap, -0.55);
+    member(foot, head, 0.33, steel);
+    const sections = Math.ceil((cap - 583) / 6);
+    for (let j = 0; j < sections; j++) {
+      const y = 583 + ((cap - 583) * j) / sections,
+        Y = 583 + ((cap - 583) * (j + 1)) / sections;
+      member(shell(u, y, -0.56), shell(v, Math.min(y, crown(v) - 0.65), -0.56), 0.2, steel);
+      member(shell(u, y, -0.65), shell(v, Math.min(Y, crown(v) - 0.45), -0.65), 0.15, steel);
+    }
+    const a = Math.atan2(foot.z, foot.x);
+    member(point(a, 17.4, 583), shell(u, Math.min(cap, 596), -0.65), 0.43, slate);
+    const p = point(a, 11.9, 594);
+    frame.box(p.x, p.z, 0.17, 0.17, 1.15, -a, steel, 593.8);
+    member(p.clone().setY(594.95), point(a + TAU / 36, 11.9, 594.95), 0.1, steel);
+  }
+  bar.dispose();
+  // Cooling units, louvres, rooftop service rails, and concentric maintenance deck.
+  for (let i = 0; i < 12; i++) {
+    const a = (TAU * i) / 12;
+    const p = point(a, 17.8, 583.35);
+    frame.box(p.x, p.z, 5.3, 6.8, 3.6, -a, steel, p.y);
+    frame.box(p.x, p.z, 4.9, 6.4, 0.18, -a, slate, 586.95);
+    for (let j = -5; j <= 5; j++) {
+      const q = p.clone().add(point(a + TAU / 4, j * 0.55, 0));
+      frame.box(q.x, q.z, 4.8, 0.19, 0.22, -a, steel, 587.14);
+    }
+  }
+  for (let i = 0; i < 9; i++) drum(decks, 13.15, 584 + i, 0.21, steel);
+  drum(decks, 10.8, 593.8, 0.29, slate);
+  drum(decks, 8.8, 594.1, 0.4, steel);
+  drum(decks, 7.9, 594.5, 0.18, slate);
+  for (let j = -4; j <= 4; j++)
+    frame.box(0, j * 1.56, 2 * Math.sqrt(58 - j * j * 2.44), 0.18, 0.25, 0, steel, 594.68);
   drum(decks, 65, 0, 0.45, steel);
   for (let i = 0; i < 3; i++) {
     const a = (TAU * (i + 0.5)) / 3 - 0.61;
@@ -162,7 +218,7 @@ export function createShanghai() {
   const room = observatory();
   function setNight(night: number) {
     office.emissiveIntensity = 1.45 * night;
-    glass.opacity = 0.68 - night * 0.19;
+    glass.opacity = 0.61 - night * 0.16;
     trim.material.emissive.set("#5acaff").multiplyScalar(3.4 * night);
   }
   setNight(0);

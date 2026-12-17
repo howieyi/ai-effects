@@ -4,7 +4,8 @@ import { TOWERS, TOWER_IDS } from "./towers";
  *
  * 标高和构件尺寸来自公开资料（总高 468 m、主体 350 m + 桅杆 118.7 m、
  * 三根 9 m 立柱、三根 7 m / 60° 斜撑、下球 50 m、上球 45 m、太空舱 16 m、
- * 259 m 悬空廊长 150 m、宽 2.15 m）；球心标高、立柱间距和周边楼群位置为示意取值。
+ * 259 m 悬空廊长 150 m、宽 2.15 m）；球心标高和立柱间距为示意取值，
+ * 周边地标的位置取自 OpenStreetMap。
  */
 
 export type FloorId =
@@ -130,18 +131,18 @@ export interface Landmark {
   z: number;
 }
 
-/** 场景坐标：塔轴为原点，+X 向东，+Z 向南，1 单位 = 1 米 */
+/** 场景坐标：塔轴为原点，+X 向东，+Z 向南，1 单位 = 1 米。周边地标的位置取自 OpenStreetMap */
 export const LANDMARKS: readonly Landmark[] = [
-  { id: "bund", name: "外滩", note: "万国建筑博览群", x: -800, y: 78, z: -40 },
-  { id: "river", name: "黄浦江", note: "江面宽约 440 米", x: -430, y: 8, z: 150 },
+  { id: "bund", name: "外滩", note: "万国建筑博览群", x: -930, y: 80, z: 200 },
+  { id: "river", name: "黄浦江", note: "江面宽约 440 米", x: -275, y: 8, z: -352 },
   ...TOWER_IDS.map(id => {
     const {name, height, x, z} = TOWERS[id];
     return {id, name, note: height + " m", x, y: height + 16, z};
   }),
   { id: "pearl", name: "东方明珠", note: "468 m", x: 0, y: 483, z: 0 },
-  { id: "icc", name: "国际会议中心", note: "双球形会议厅", x: -135, y: 62, z: -350 },
-  { id: "mall", name: "正大广场", note: "滨江商业", x: -95, y: 62, z: 400 },
-  { id: "aquarium", name: "上海海洋水族馆", note: "塔北侧", x: 170, y: 52, z: -400 },
+  { id: "icc", name: "国际会议中心", note: "双球形会议厅", x: -280, y: 62, z: 28 },
+  { id: "mall", name: "正大广场", note: "滨江商业", x: -93, y: 62, z: 357 },
+  { id: "aquarium", name: "上海海洋水族馆", note: "塔东北侧", x: 204, y: 52, z: -79 },
 ];
 
 const COMPASS = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] as const;

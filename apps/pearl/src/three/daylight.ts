@@ -6,7 +6,7 @@ import type {createDistrict} from "./district";
 // Only the urban core casts shadows. Interior sets are separate and never
 // become part of this shadow map, even while their floor is being toured.
 export function daylight(renderer:THREE.WebGLRenderer,scene:THREE.Scene,sky:Sky,
-    district:ReturnType<typeof createDistrict>,city:THREE.Group,buildings:THREE.Group,pearl:THREE.Group){
+    district:ReturnType<typeof createDistrict>,city:THREE.Group,buildings:THREE.Group,pearl:THREE.Group,landmarks:THREE.Group){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFShadowMap;
   const sun=sky.sun;
@@ -32,6 +32,7 @@ export function daylight(renderer:THREE.WebGLRenderer,scene:THREE.Scene,sky:Sky,
   shade(city,false);
   shade(buildings,true);
   shade(pearl,true);
+  shade(landmarks,true);
   shade(district.plazas,true);
   const probes=TOWER_IDS.map(id=>{
     const group=district.models[id].group;

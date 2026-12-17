@@ -41,6 +41,8 @@ export class Walker {
   x: number;
   z: number;
   yaw: number;
+  /** 自动观光：非 null 时按这个角速度（弧度/秒）原地转向，代替 Q / E */
+  turnRate: number | null = null;
   private keys = new Set<string>();
   private side = 0;
   private forward = 0;
@@ -66,6 +68,7 @@ export class Walker {
     this.steer(0, 0);
   }
   turn(dt: number) {
+    if (this.turnRate !== null) return dt * this.turnRate;
     return dt * 1.95 * (Number(this.keys.has("KeyE")) - Number(this.keys.has("KeyQ")));
   }
   step(dt: number, yaw: number) {

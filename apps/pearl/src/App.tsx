@@ -12,7 +12,9 @@ import {
   type TimeOfDay,
   type ViewMode,
 } from "./data/floors";
+import { TOUR_NOTE, TOUR_STOPS } from "./data/tour";
 import { PearlStage, type HudState } from "./three/PearlStage";
+import type { TourState } from "./three/tour";
 
 const TIMES: { id: TimeOfDay; label: string }[] = [
   { id: "day", label: "白天" },
@@ -27,6 +29,7 @@ const ORDER: (FloorId | null)[] = [null, ...FLOORS.map((f) => f.id)];
  * ?view=skyline|pearl|jinmao|swfc|shanghai  &shot=overview|base|crown
  * &time=day|dusk|night  &ui=0 收起导览
  * &cam=theta,phi,radius,x,y,z 直接指定外观机位（弧度 / 米）
+ * &tour=<站序号或 id> 自动观光，从该站开始  &hold=1 到站后暂停  &warp=<秒> 先把时间轴推进若干秒（截图用）
  */
 function queryState() {
   const query = new URLSearchParams(window.location.search);
@@ -38,12 +41,19 @@ function queryState() {
   const timeParam = query.get("time");
   const time: TimeOfDay = timeParam === "dusk" || timeParam === "night" ? timeParam : "day";
   const cam = (query.get("cam") ?? "").split(",").map(Number);
+  const tourParam = query.get("tour");
+  const byId = tourParam === null ? -1 : TOUR_STOPS.findIndex((s) => s.id === tourParam);
   return {
     destination,
     shot,
     time,
     immersive: query.get("ui") === "0",
     cam: cam.length === 6 && cam.every((n) => Number.isFinite(n)) ? cam : null,
+    tour:
+      tourParam === null
+        ? null
+        : { index: byId >= 0 ? byId : Math.max(0, Math.min(TOUR_STOPS.length - 1, (Number(tourParam) || 1) - 1)), hold: query.get("hold") === "1" },
+    warp: Math.max(0, Number(query.get("warp")) || 0),
   };
 }
 
@@ -66,6 +76,8 @@ export function App() {
   const [mode, setMode] = useState<ViewMode>("exterior");
   const [time, setTime] = useState<TimeOfDay>(INITIAL.time);
   const [hud, setHud] = useState<HudState | null>(null);
+  const tourList = useRef<HTMLElement>(null);
+  const [tour, setTour] = useState<TourState | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -76,6 +88,7 @@ export function App() {
       onPickFloor: (id) => setFloor(id),
       onLandmark:visit,
       onHud: setHud,
+      onTour: setTour,
       onWalk: (pos) => {
         location.current = pos;
       },
@@ -88,6 +101,8 @@ export function App() {
       const [theta, phi, radius, x, y, z] = INITIAL.cam as [number, number, number, number, number, number];
       stage.debugShot({ theta, phi, radius, x, y, z });
     }
+    if (INITIAL.tour) stage.startTour(INITIAL.tour.index, INITIAL.tour.hold);
+    if (INITIAL.warp > 0) stage.advance(INITIAL.warp);
     setReady(true);
     return () => {
       stage.dispose();
@@ -96,16 +111,39 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    engine.current?.setFloor(floor);
+    if (!engine.current?.tourActive) engine.current?.setFloor(floor);
   }, [floor]);
 
   useEffect(() => {
-    engine.current?.setTime(TIME_VALUE[time]);
+    if (!engine.current?.tourActive) engine.current?.setTime(TIME_VALUE[time]);
   }, [time]);
 
+  useEffect(() => {
+    const list = tourList.current;
+    const item = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !item) return;
+    const offset = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (offset < 0 || offset + item.offsetHeight > list.clientHeight)
+      list.scrollTop += offset - (list.clientHeight - item.offsetHeight) / 2;
+  }, [tour?.index]);
+
   const spec = floor ? FLOOR_BY_ID[floor] : null;
+  /** 手动操作任何一项都会先退出自动观光 */
+  const leaveTour = () => {
+    if (!engine.current?.tourActive) return;
+    engine.current.stopTour();
+    engine.current.setTime(TIME_VALUE[time]);
+    setDestination("skyline");
+    setMode("exterior");
+    setShot("overview");
+    setRoom(undefined);
+    setFloor(null);
+    setIsolated(false);
+    setInspection(null);
+  };
 
   const visit = (id: Destination, view: Shot = "overview", nextRoom?: RoomSpec) => {
+    leaveTour();
     setFloor(null);
     setMode(view === "inside" || view === "special" ? "interior" : "exterior");
     setDestination(id);
@@ -120,22 +158,46 @@ export function App() {
     setImmersive(!immersive);
   };
   const pick = (id: FloorId | null) => {
+    leaveTour();
     setFloor(id);
     // 观景时回到全塔总览，等于离开观景层
     if (id === null && mode === "interior") setMode("exterior");
   };
   const enter = () => {
     if (!floor) return;
+    leaveTour();
     engine.current?.setMode("interior");
     setMode("interior");
   };
   const exit = () => {
+    leaveTour();
     engine.current?.setMode("exterior");
     setMode("exterior");
   };
+  const tourTime: TimeOfDay = tour ? (tour.stop.time < 0.3 ? "day" : tour.stop.time < 0.75 ? "dusk" : "night") : time;
+  const tourProgress = tour
+    ? tour.index + (tour.phase === "travel" && tour.stop.view.kind !== "ferry" ? 0 : tour.progress)
+    : 0;
+  const phaseLabel = !tour
+    ? ""
+    : tour.phase === "done"
+      ? "行程结束"
+      : tour.paused ? "已暂停"
+      : tour.phase === "travel"
+        ? tour.stop.view.kind === "ferry"
+          ? "乘轮渡横渡黄浦江"
+          : "沿步行路线前往"
+        : "到站 · 自动观景";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (tour) {
+        if (e.key === " ") {
+          e.preventDefault();
+          engine.current?.tourPause(!tour.paused);
+        } else if (e.key === "Escape") leaveTour();
+        return;
+      }
       if (e.key === "Escape" && immersive) return toggle();
       if (destination !== "pearl") {
         if (e.key === "Escape" && mode === "interior") visit(destination, "crown");
@@ -152,14 +214,14 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [floor, mode, destination, immersive]);
+  }, [floor, mode, destination, immersive, tour]);
 
   return (
-    <div className={`pearl${room ? " walking" : ""} mode-${mode}${immersive ? " immersive" : ""}`}>
+    <div className={`pearl${!tour && room ? " walking" : ""} mode-${mode}${immersive ? " immersive" : ""}`}>
       <div className="stage" ref={stageRef} />
       <div className="labels" ref={labelRef} />
 
-      {tower && mode === "exterior" && !immersive && (
+      {!tour && tower && mode === "exterior" && !immersive && (
         <button
           className="expand isolate"
           aria-pressed={isolated}
@@ -174,7 +236,7 @@ export function App() {
       <button className="expand" onClick={toggle}>
         {immersive ? "显示导览" : "全景观看"}
       </button>
-      {room && (
+      {!tour && room && (
         <>
           <FloorPlan room={room} location={location} />
           <Joystick key={room.floor + shot} steer={(x, y) => engine.current?.steer(x, y)} />
@@ -194,7 +256,74 @@ export function App() {
             </button>
           ))}
         </nav>
-        {destination === "pearl" ? (
+        {tour && (
+          <>
+            <header className="panel-head">
+              <p className="eyebrow">
+                自动观光 · 第 {tour.index + 1} / {tour.total} 站
+              </p>
+              <h1>{tour.stop.name}</h1>
+              <p className="sub">{tour.stop.en}</p>
+            </header>
+            <div
+              className="tour-bar"
+              role="progressbar"
+              aria-label="观光进度"
+              aria-valuemin={0}
+              aria-valuemax={tour.total}
+              aria-valuenow={tourProgress}
+            >
+              <i style={{ width: `${(tourProgress / tour.total) * 100}%` }} />
+            </div>
+            <section className="detail tour-detail" aria-live="polite">
+              <p className="detail-tag">{phaseLabel}</p>
+              <p className="detail-view">{tour.stop.summary}</p>
+              <ul className="chips">
+                {tour.stop.facts.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </section>
+            <nav ref={tourList} className="tour-stops" aria-label="观光站点">
+              {TOUR_STOPS.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={i === tour.index ? "is-active" : ""}
+                  aria-current={i === tour.index}
+                  onClick={() => engine.current?.tourGoTo(i)}
+                >
+                  <b>{i + 1}</b>
+                  <span>{s.name}</span>
+                </button>
+              ))}
+            </nav>
+            <p className="tour-note">{TOUR_NOTE}</p>
+            <div className="tour-controls">
+              <button type="button" onClick={() => engine.current?.tourPrev()}>
+                上一站
+              </button>
+              <button type="button" className="cta" disabled={tour.phase === "done"} onClick={() => engine.current?.tourPause(!tour.paused)}>
+                {tour.phase === "done" ? "已结束" : tour.paused ? "继续" : "暂停"}
+              </button>
+              <button type="button" onClick={() => engine.current?.tourNext()}>
+                {tour.phase === "done" ? "重新开始" : "下一站"}
+              </button>
+              <button type="button" onClick={() => engine.current?.tourSpeed(tour.speed >= 4 ? 1 : tour.speed * 2)}>
+                {tour.speed} 倍速
+              </button>
+              <button type="button" onClick={leaveTour}>
+                退出观光
+              </button>
+            </div>
+          </>
+        )}
+        {!tour && (
+          <button type="button" className="cta tour-start" onClick={() => engine.current?.startTour(0)}>
+            自动观光全部景点
+          </button>
+        )}
+        {!tour && (destination === "pearl" ? (
           <>
             <header className="panel-head">
               <p className="eyebrow">上海 · 陆家嘴</p>
@@ -318,7 +447,7 @@ export function App() {
                   </button>
                 ))}
               </nav>
-              {room && (
+              {!tour && room && (
                 <>
                   <p className="detail-view">{room.description}</p>
                   <div className="views">
@@ -371,15 +500,17 @@ export function App() {
               </button>
             </div>
           </>
-        )}
+        ))}
         <div className="times" role="group" aria-label="时间">
           {TIMES.map((t) => (
             <button
               key={t.id}
               type="button"
-              className={time === t.id ? "is-active" : ""}
-              aria-pressed={time === t.id}
-              onClick={() => setTime(t.id)}
+              className={tourTime === t.id ? "is-active" : ""}
+              onClick={() => {
+                leaveTour();
+                setTime(t.id);
+              }}
             >
               {t.label}
             </button>
@@ -387,7 +518,7 @@ export function App() {
         </div>
       </aside>
 
-      {mode === "interior" && hud && (
+      {!tour && hud && (
         <div className="hud">
           <div>
             <span>海拔</span>
@@ -410,11 +541,13 @@ export function App() {
       )}
 
       <p className="hint">
-        {room
-          ? "摇杆行走 · 滚轮缩放 · Esc 返回"
-          : mode === "interior"
-            ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外"
-            : destination==="skyline"?"点楼名查看建筑 · 拖动环绕 · 滚轮缩放":destination==="pearl"?"拖动环绕 · 滚轮或双指缩放":"点击楼层标签进入漫游 · 拖动环绕 · 滚轮缩放"}
+        {tour
+          ? "自动观光中 · 空格暂停 · 拖动环顾 · 点站点可跳转"
+          : room
+            ? "摇杆行走 · 滚轮缩放 · Esc 返回"
+            : mode === "interior"
+              ? "拖动环顾 · 滚轮缩放视野 · Esc 返回塔外"
+              : destination==="skyline"?"点楼名查看建筑 · 拖动环绕 · 滚轮缩放":destination==="pearl"?"拖动环绕 · 滚轮或双指缩放":"点击楼层标签进入漫游 · 拖动环绕 · 滚轮缩放"}
       </p>
 
       {!ready && <div className="loading">正在搭建场景…</div>}

@@ -70,14 +70,15 @@ export function createDistrict(scene: THREE.Scene) {
   };
 }
 
-export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Shot, room?: RoomSpec) {
+export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Shot, room?: RoomSpec, snap = true, fly = 0) {
   rig.spin = 0;
   if (id === "skyline") {
     rig.focusExterior(
       { target: new THREE.Vector3(665, 303, 590), radius: 1040, minRadius: 245, phi: 1.17, theta: 1.79 },
-      true,
+      snap,
+      fly,
     );
-    rig.exit(0);
+    if (!fly) rig.exit(0);
     return;
   }
   const t = TOWERS[id];
@@ -94,11 +95,12 @@ export function focusDistrict(rig: CameraRig, id: TowerId | "skyline", shot: Sho
       theta: base ? {jinmao:3.36,swfc:1.835,shanghai:1.134}[id] : id === "swfc" ? 1.28 : id === "jinmao" ? 3.72 : 0.69,
     },
     true,
+    room ? 0 : fly,
   );
   if (!room) {
-    rig.exit(0);
+    if (!fly) rig.exit(0);
     return;
   }
   const start = shot === "special" && room.special ? room.special : room.spawn;
-  rig.walk(new Walker(id, room, start), start);
+  rig.walk(new Walker(id, room, start), start, fly);
 }

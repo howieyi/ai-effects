@@ -39,6 +39,7 @@ for (const [name, query] of Object.entries(shots)) {
     "--hide-scrollbars",
     "--mute-audio",
     "--enable-unsafe-swiftshader",
+    "--enable-logging=stderr",
     "--ignore-gpu-blocklist",
     `--window-size=${SIZE}`,
     `--virtual-time-budget=${BUDGET}`,
@@ -52,7 +53,10 @@ for (const [name, query] of Object.entries(shots)) {
     let err = "";
     child.stderr.on("data", (chunk) => (err += chunk));
     child.on("exit", (value) => {
+      // 控制台里的报错与警告（页面黑屏时先看这里）
+      const logs = err.split("\n").filter((line) => /CONSOLE|Uncaught|TypeError|ReferenceError/.test(line));
       if (value !== 0) console.log(err.split("\n").slice(-4).join("\n"));
+      if (logs.length) console.log(logs.slice(0, 12).join("\n"));
       resolve(value ?? 1);
     });
   });

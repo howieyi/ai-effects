@@ -72,6 +72,14 @@ export class CameraRig {
   private gFov = 42;
 
   private fly: { t: number; dur: number; from: Pose; to: Pose } | null = null;
+  /** 自由机位（自动观光）：镜头直接给出位置与视线，绕开环绕与漫游 */
+  private free: Pose | null = null;
+  private gFree: Pose | null = null;
+  /** 自由机位下用户拖动叠加的环顾角度 */
+  private freeYaw = 0;
+  private freePitch = 0;
+  /** 外观模式下额外的绕行角速度（弧度/秒），自动观光停留时用 */
+  drift = 0;
   private idle = 10;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private pinch = 0;
@@ -142,9 +150,12 @@ export class CameraRig {
     return out;
   }
 
-  /** 外观：把环绕中心、距离和俯仰移到新机位（方位角保持不变） */
-  focusExterior(shot: ExteriorShot, snap = false): void {
+  /** 外观：把环绕中心、距离和俯仰移到新机位（方位角保持不变）；fly > 0 时从当前画面飞过去 */
+  focusExterior(shot: ExteriorShot, snap = false, fly = 0): void {
     this.walker = null;
+    this.free = null;
+    this.gFree = null;
+    this.drift = 0;
     this.idle = 0;
     if (shot.theta !== undefined) this.gTheta = shot.theta;
     this.gTarget.copy(shot.target);
@@ -152,6 +163,11 @@ export class CameraRig {
     this.gPhi = shot.phi;
     this.minRadius = shot.minRadius;
     this.envelope = shot.envelope;
+    if (fly > 0) {
+      this.mode = "exterior";
+      this.startFly(this.exteriorPose({ pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 0 }), fly);
+      return;
+    }
     if (snap) {
       this.theta = this.gTheta;
       this.target.copy(this.gTarget);
@@ -163,6 +179,8 @@ export class CameraRig {
   /** 观景：设置站位与初始朝向 */
   setInterior(shot: InteriorShot, snap: boolean): void {
     this.walker = null;
+    this.free = null;
+    this.gFree = null;
     this.eyeRadius = shot.radius;
     this.eyeY = shot.y;
     this.gOrbit = shot.orbit;
@@ -177,6 +195,29 @@ export class CameraRig {
     }
   }
 
+  /** 自由机位：镜头直接朝目标位置与视线靠拢（reset = 清除用户拖动的环顾角度） */
+  aim(pos: THREE.Vector3, look: THREE.Vector3, fov: number, reset = true): void {
+    this.mode = "exterior";
+    this.walker = null;
+    this.fly = null;
+    this.gFree = { pos: pos.clone(), look: look.clone(), fov };
+    if (reset || !this.free) {
+      this.free = { pos: pos.clone(), look: look.clone(), fov };
+      this.freeYaw = this.freePitch = 0;
+    }
+  }
+
+  /** 从当前画面飞到指定的自由机位 */
+  flyTo(pos: THREE.Vector3, look: THREE.Vector3, fov: number, duration: number): void {
+    this.aim(pos, look, fov);
+    this.startFly(this.gFree!, duration);
+  }
+
+  /** 观景时原地环顾的角速度（弧度/秒） */
+  pan(rate: number, dt: number): void {
+    this.gYawOff += rate * dt;
+  }
+
   inspect(height: number): void {
     this.idle = 0;
     this.gTarget.y = height;
@@ -185,13 +226,28 @@ export class CameraRig {
     this.gPhi = 1.41;
   }
 
-  walk(walker: Walker, start: Start): void {
-    this.fly = null;
+  walk(walker: Walker, start: Start, duration = 0): void {
+    this.free = null;
+    this.gFree = null;
     this.mode = "interior";
     this.walker = walker;
     this.gYawOff = start[2];
     this.gPitch = start[3];
     this.gFov = 76;
+    if (duration > 0) {
+      // 从当前画面飞进房间：先算出漫游起点的机位
+      const pose: Pose = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 76 };
+      const heading = walker.place(pose.pos, start[3]);
+      const cp = Math.cos(start[3]);
+      pose.look.set(
+        pose.pos.x + Math.sin(heading) * cp * 40,
+        pose.pos.y + Math.sin(start[3]) * 40,
+        pose.pos.z - Math.cos(heading) * cp * 40,
+      );
+      this.startFly(pose, duration);
+      return;
+    }
+    this.fly = null;
     this.snap();
   }
 
@@ -230,14 +286,35 @@ export class CameraRig {
   /** 当前值直接等于目标值 */
   snap(): void {
     this.fly = null;
+    if (this.gFree) {
+      this.free = { pos: this.gFree.pos.clone(), look: this.gFree.look.clone(), fov: this.gFree.fov };
+      this.applyFree();
+      return;
+    }
+    this.theta = this.gTheta;
     this.target.copy(this.gTarget);
     this.radius = this.gRadius;
     this.phi = this.gPhi;
     this.orbit = this.gOrbit;
     this.pitch = this.gPitch;
-    this.fov = this.gFov;
+    this.fov = this.mode === "exterior" ? 42 : this.gFov;
     this.yawOff = this.gYawOff;
     this.update(0);
+  }
+
+  private applyFree(): void {
+    const cam = this.camera;
+    const f = this.free!;
+    cam.position.copy(f.pos);
+    dir.subVectors(f.look, f.pos);
+    const yaw = Math.atan2(dir.x, -dir.z) + this.freeYaw;
+    const pitch = clamp(Math.asin(clamp(dir.y / (dir.length() || 1), -1, 1)) + this.freePitch, -1.5, 1.5);
+    const cp = Math.cos(pitch);
+    tmp.set(f.pos.x + Math.sin(yaw) * cp * 40, f.pos.y + Math.sin(pitch) * 40, f.pos.z - Math.cos(yaw) * cp * 40);
+    cam.fov = f.fov;
+    cam.near = 1;
+    cam.lookAt(tmp);
+    cam.updateProjectionMatrix();
   }
 
   update(dt: number): void {
@@ -251,15 +328,25 @@ export class CameraRig {
       cam.position.lerpVectors(f.from.pos, f.to.pos, e);
       tmp.lerpVectors(f.from.look, f.to.look, e);
       cam.fov = f.from.fov + (f.to.fov - f.from.fov) * e;
-      cam.near = this.mode === "interior" ? 0.12 : 1.5;
+      cam.near = this.mode === "interior" ? 0.12 : this.gFree ? 1 : 1.5;
       cam.updateProjectionMatrix();
       cam.lookAt(tmp);
       if (f.t >= 1) this.snap();
       return;
     }
 
+    if (this.gFree) {
+      const k = 1 - Math.exp(-9 * dt);
+      this.free!.pos.lerp(this.gFree.pos, k);
+      this.free!.look.lerp(this.gFree.look, k);
+      this.free!.fov += (this.gFree.fov - this.free!.fov) * k;
+      this.applyFree();
+      return;
+    }
+
     if (this.mode === "exterior") {
-      if (this.idle > 6 && !this.reducedMotion) this.gTheta += 0.035 * dt;
+      if (this.drift) this.gTheta += this.drift * dt;
+      else if (this.idle > 6 && !this.reducedMotion) this.gTheta += 0.035 * dt;
       this.gRadius = clamp(this.gRadius, this.minRadius, 4500);
       // 不让镜头钻到地面以下
       const maxPhi = Math.acos(clamp((3 - this.gTarget.y) / this.gRadius, -1, 1));
@@ -333,6 +420,11 @@ export class CameraRig {
     p.y = e.clientY;
     this.idle = 0;
     if (this.fly) return;
+    if (this.gFree) {
+      this.freeYaw -= dx * 0.004;
+      this.freePitch = clamp(this.freePitch + dy * 0.004, -1.2, 1.2);
+      return;
+    }
     if (this.pointers.size >= 2) {
       const d = this.pinchDistance();
       if (this.pinch > 0 && d > 0) {
@@ -363,6 +455,10 @@ export class CameraRig {
     this.idle = 0;
     if (this.fly) return;
     const d = clamp(e.deltaY, -240, 240);
+    if (this.gFree) {
+      this.gFree.fov = clamp(this.gFree.fov + d * 0.02, 32, 82);
+      return;
+    }
     if (this.mode === "exterior") this.gRadius *= Math.exp(d * 0.0012);
     else this.gFov = clamp(this.gFov + d * 0.02, 32, 82);
   };

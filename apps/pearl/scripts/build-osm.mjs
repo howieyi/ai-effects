@@ -390,6 +390,8 @@ for (const e of await load("highways")) {
   if (e.type !== "way" || !e.geometry || e.geometry.length < 2) continue;
   const cls = ROAD[e.tags.highway];
   if (!cls) continue;
+  // 外白渡桥的桥面由 src/three/landmarks.ts 按桁架桥来画，这里不铺地面道路
+  if (e.tags.name === "外白渡桥") continue;
   if (e.tags.tunnel === "yes" || e.tags.covered === "yes" || Number(e.tags.layer) < 0) continue;
   let pts = e.geometry.map(project);
   if (e.tags.area === "yes" && pts.length >= 4) {
@@ -454,6 +456,314 @@ function riverSide(x, z) {
   return { distance: best, index, west: cross < 0 };
 }
 
+// ---------- 人行天桥与楼梯 ----------
+// 桥面高度按「桥下净高不小于 5.7 m」取 6.6 m（明珠环），运行时再乘到标高上。
+const coordKey = (p) => `${p.lat.toFixed(7)},${p.lon.toFixed(7)}`;
+const highwayWays = (await load("highways")).filter(
+  (e) => e.type === "way" && e.geometry?.length >= 2 && e.nodes?.length === e.geometry.length,
+);
+const nodeIdByCoord = new Map();
+for (const e of highwayWays) e.geometry.forEach((p, i) => nodeIdByCoord.set(coordKey(p), e.nodes[i]));
+const WALK_DECK = ["footway", "pedestrian", "path", "cycleway"];
+/** 架在二层的人行通道：layer ≥ 1 的步道，或带 bridge 标签的步行街 */
+const isRaisedWalk = (t) =>
+  t.highway !== "steps" && WALK_DECK.includes(t.highway) && (Number(t.layer ?? 0) >= 1 || (!!t.bridge && t.highway === "pedestrian"));
+const raisedIds = new Set();
+const groundIds = new Set();
+for (const e of highwayWays) {
+  const raised = isRaisedWalk(e.tags) || (e.tags.highway === "steps" && Number(e.tags.layer ?? 0) >= 1);
+  for (const id of e.nodes) (raised ? raisedIds : groundIds).add(id);
+}
+const elevated = new Set([...raisedIds].filter((id) => !groundIds.has(id)));
+const lineLength = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+
+out.bridges = [];
+let ringInfo = null;
+for (const e of (await load("bridges")).filter((x) => x.type === "way" && x.geometry?.length >= 2)) {
+  const pts = e.geometry.map(project);
+  const levels = e.geometry.map((p) => (elevated.has(nodeIdByCoord.get(coordKey(p))) ? 1 : 0));
+  if (isRaisedWalk(e.tags)) {
+    const closed = e.geometry.length > 3 && coordKey(e.geometry[0]) === coordKey(e.geometry.at(-1));
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of pts) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    const span = Math.max(maxX - minX, maxZ - minZ);
+    const len = lineLength(pts);
+    // 明珠环：直径 117.5 m 的闭合环，桥面宽 9.7 m；其余连廊按长度取 9 / 6 / 4.2 m
+    const ring = closed && span > 100 && span < 140;
+    const width = ring ? 9.7 : len > 150 ? 9 : len > 60 ? 6 : 4.2;
+    out.bridges.push([0, width, ...pts.flatMap(([x, z], i) => [round(x), round(z), levels[i]])]);
+    if (ring) ringInfo = { x: round((minX + maxX) / 2), z: round((minZ + maxZ) / 2), r: round(span / 2) };
+  } else if (e.tags.highway === "steps" && levels.some(Boolean)) {
+    out.bridges.push([1, 2.6, ...pts.flatMap(([x, z], i) => [round(x), round(z), levels[i]])]);
+  }
+}
+if (!ringInfo) throw new Error("找不到明珠环");
+out.ring = ringInfo;
+
+// ---------- 纪念塔、雕像、轮渡 ----------
+const landmarksRaw = await load("landmarks");
+const poisRaw = await load("pois");
+const poiAt = (name) => {
+  const hit = poisRaw.find((e) => e.tags?.name === name && e.lat !== undefined);
+  if (!hit) throw new Error(`找不到 ${name}`);
+  return project(hit);
+};
+const monumentWay = landmarksRaw.find((e) => e.tags?.name === "人民英雄纪念塔");
+if (!monumentWay) throw new Error("找不到人民英雄纪念塔");
+const monumentRing = simplify(ringOf(monumentWay.geometry), 0.3);
+const [monumentX, monumentZ] = center(monumentRing);
+out.monument = { x: round(monumentX), z: round(monumentZ), ring: monumentRing.flatMap(([x, z]) => [round(x), round(z)]) };
+// OSM 把三根塔体各画成了一栋 24 m 的小楼；塔体由 src/three/landmarks.ts 按 60 m 来画
+out.buildings = out.buildings.filter((b) => {
+  const flat = b[3];
+  let x = 0;
+  let z = 0;
+  for (let i = 0; i < flat.length; i += 2) {
+    x += flat[i];
+    z += flat[i + 1];
+  }
+  return Math.hypot(x / (flat.length / 2) - monumentX, z / (flat.length / 2) - monumentZ) > 15;
+});
+const statue = landmarksRaw.find((e) => e.tags?.name === "陈毅雕像");
+if (!statue) throw new Error("找不到陈毅雕像");
+out.statue = project(statue).map(round);
+
+const ferryWay = landmarksRaw.find((e) => e.tags?.name === "东金线");
+if (!ferryWay) throw new Error("找不到东金线");
+const ferryPts = ferryWay.geometry.map(project);
+// 统一成「东昌路渡口 → 金陵东路渡口」
+const [dongchangX, dongchangZ] = poiAt("东昌路渡口");
+const [jinlingX, jinlingZ] = poiAt("金陵东路渡口");
+if (Math.hypot(ferryPts[0][0] - dongchangX, ferryPts[0][1] - dongchangZ) > Math.hypot(ferryPts.at(-1)[0] - dongchangX, ferryPts.at(-1)[1] - dongchangZ)) {
+  ferryPts.reverse();
+}
+out.ferry = ferryPts.flatMap(([x, z]) => [round(x), round(z)]);
+out.piers = { dongchang: [round(dongchangX), round(dongchangZ)], jinling: [round(jinlingX), round(jinlingZ)] };
+
+const waibaidu = highwayWays.find((e) => e.tags?.name === "外白渡桥");
+if (!waibaidu) throw new Error("找不到外白渡桥");
+const waibaiduPts = waibaidu.geometry.map(project);
+out.waibaidu = waibaiduPts.flatMap(([x, z]) => [round(x), round(z)]);
+
+// ---------- 步行路线 ----------
+// 在 OSM 的步行路网上求最短路：步道优先，车行道按等级加罚。
+const WALK_COST = {
+  footway: 1,
+  pedestrian: 1,
+  path: 1.1,
+  steps: 1.15,
+  cycleway: 1.3,
+  living_street: 1.3,
+  residential: 1.3,
+  service: 1.4,
+  unclassified: 1.5,
+  tertiary: 1.8,
+  secondary: 2.4,
+  primary: 3.2,
+};
+const BOX = [-1500, 1100, -700, 1400];
+const nodeXY = new Map();
+const adjacency = new Map();
+const link = (a, b, cost) => {
+  if (!adjacency.has(a)) adjacency.set(a, []);
+  adjacency.get(a).push({ to: b, cost });
+};
+for (const e of highwayWays) {
+  const factor = WALK_COST[e.tags.highway];
+  if (!factor) continue;
+  const t = e.tags;
+  const raised = isRaisedWalk(t) || (t.highway === "steps" && Number(t.layer ?? 0) >= 1);
+  // 行人地道（layer ≥ 0 的步道）可以走；车行隧道一律排除
+  if (t.indoor === "yes" || Number(t.layer) < 0) continue;
+  if (t.tunnel === "yes" && !["footway", "pedestrian", "path", "steps"].includes(t.highway)) continue;
+  if (t.covered === "yes" && !raised) continue;
+  if (t.foot === "no" || t.access === "private" || t.access === "no") continue;
+  const pts = e.geometry.map(project);
+  const inside = pts.map(([x, z]) => x > BOX[0] && x < BOX[1] && z > BOX[2] && z < BOX[3]);
+  for (let i = 0; i < e.nodes.length; i++) if (inside[i]) nodeXY.set(e.nodes[i], pts[i]);
+  for (let i = 0; i + 1 < e.nodes.length; i++) {
+    if (!inside[i] || !inside[i + 1]) continue;
+    const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    if (len < 0.01) continue;
+    link(e.nodes[i], e.nodes[i + 1], len * factor);
+    link(e.nodes[i + 1], e.nodes[i], len * factor);
+  }
+}
+
+/** 最短路（二叉堆 Dijkstra），返回节点序列 */
+function shortest(from, to) {
+  const dist = new Map([[from, 0]]);
+  const prev = new Map();
+  const done = new Set();
+  const heap = [[0, from]];
+  const push = (item) => {
+    heap.push(item);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  while (heap.length) {
+    const [d, u] = pop();
+    if (done.has(u)) continue;
+    done.add(u);
+    if (u === to) break;
+    for (const { to: v, cost } of adjacency.get(u) ?? []) {
+      const nd = d + cost;
+      if (nd < (dist.get(v) ?? Infinity)) {
+        dist.set(v, nd);
+        prev.set(v, u);
+        push([nd, v]);
+      }
+    }
+  }
+  if (from !== to && !prev.has(to)) return null;
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev.get(path[0]));
+  return path;
+}
+
+const snap = (x, z, ids = nodeXY.keys(), reach = 170) => {
+  let best = null;
+  let bestD = reach;
+  for (const id of ids) {
+    const [nx, nz] = nodeXY.get(id);
+    const d = Math.hypot(nx - x, nz - z);
+    if (d < bestD) {
+      bestD = d;
+      best = id;
+    }
+  }
+  return best;
+};
+
+// OSM 的步行路网在塔下广场一带缺几处连接：广场内部是面要素，楼梯口是断头路。
+// 按实地能走通的关系补几段直线，站点之间的路线才不会绕着塔兜一整圈。
+const MANUAL_LINKS = [
+  ["水族馆南门 → 明珠广场东侧", [188, -26], [112, 26]],
+  ["明珠广场南侧 → 明珠环楼梯口", [4, 65], [22, 137]],
+];
+for (const [label, from, to] of MANUAL_LINKS) {
+  const a = snap(from[0], from[1], nodeXY.keys(), 40);
+  const b = snap(to[0], to[1], nodeXY.keys(), 40);
+  if (a === null || b === null) throw new Error(`补的连接「${label}」找不到端点`);
+  const [ax, az] = nodeXY.get(a);
+  const [bx, bz] = nodeXY.get(b);
+  const len = Math.hypot(bx - ax, bz - az);
+  link(a, b, len);
+  link(b, a, len);
+  console.log(`补连接 ${label}：${len.toFixed(0)} m`);
+}
+const namedCenter = (name) => {
+  const found = allOutlines
+    .filter((o) => o.tags.name === name)
+    .sort((a, b) => Math.abs(area(b.pts)) - Math.abs(area(a.pts)))[0];
+  if (!found) throw new Error(`找不到 ${name}`);
+  return center(found.pts);
+};
+// 浦东美术馆：OSM 只有一栋 30 m 的普通轮廓，白色体量与临江「镜厅」由 src/three/landmarks.ts 来画
+const museumCenter = namedCenter("浦东美术馆");
+{
+  const centroid = (flat) => {
+    let x = 0;
+    let z = 0;
+    for (let i = 0; i < flat.length; i += 2) {
+      x += flat[i];
+      z += flat[i + 1];
+    }
+    return [x / (flat.length / 2), z / (flat.length / 2)];
+  };
+  let best = -1;
+  let bestD = Infinity;
+  out.buildings.forEach((b, i) => {
+    const [x, z] = centroid(b[3]);
+    const d = Math.hypot(x - museumCenter[0], z - museumCenter[1]);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  if (best < 0 || bestD > 30) throw new Error("找不到浦东美术馆的建筑轮廓");
+  const [, h, , ring] = out.buildings[best];
+  out.museum = { h, ring };
+  out.buildings.splice(best, 1);
+}
+const ringWay = highwayWays.find((e) => e.id === 48876367);
+if (!ringWay) throw new Error("明珠环不在路网里");
+// 环上离东方明珠最近的一点：站在这里仰望塔身
+const ringNear = [ringInfo.x - 0.374 * ringInfo.r, ringInfo.z - 0.932 * ringInfo.r];
+const ANCHORS = [
+  ["aquarium", namedCenter("上海海洋水族馆"), nodeXY.keys()],
+  ["pearl", [4, 65], nodeXY.keys()],
+  ["ring", ringNear, ringWay.nodes],
+  ["mall", namedCenter("正大广场"), nodeXY.keys()],
+  ["museum", namedCenter("浦东美术馆"), nodeXY.keys()],
+  ["ifc", namedCenter("上海国金中心商场"), nodeXY.keys()],
+  ["jinmao", namedCenter("金茂大厦"), nodeXY.keys()],
+  ["swfc", namedCenter("上海环球金融中心"), nodeXY.keys()],
+  ["shanghai", namedCenter("上海中心大厦"), nodeXY.keys()],
+  ["ferryE", [dongchangX, dongchangZ], nodeXY.keys()],
+  ["ferryW", [jinlingX, jinlingZ], nodeXY.keys()],
+  ["bund", project(statue), nodeXY.keys()],
+  ["monument", [monumentX, monumentZ], nodeXY.keys()],
+  ["bridge", waibaiduPts[0], waibaidu.nodes],
+];
+const anchorNode = new Map();
+out.tour = { anchors: {}, legs: {} };
+for (const [id, [x, z], ids] of ANCHORS) {
+  const node = snap(x, z, ids);
+  if (node === null) throw new Error(`站点 ${id} 附近没有路网节点`);
+  anchorNode.set(id, node);
+  const [nx, nz] = nodeXY.get(node);
+  out.tour.anchors[id] = [round(nx), round(nz)];
+  if (Math.hypot(nx - x, nz - z) > 12) console.log(`站点 ${id}：吸附到 ${Math.hypot(nx - x, nz - z).toFixed(0)} m 外的路网节点 (${nx.toFixed(0)}, ${nz.toFixed(0)})`);
+}
+const TOUR_ORDER = ANCHORS.map(([id]) => id);
+for (let i = 0; i + 1 < TOUR_ORDER.length; i++) {
+  const a = TOUR_ORDER[i];
+  const b = TOUR_ORDER[i + 1];
+  if (a === "ferryE" && b === "ferryW") continue; // 这一段坐轮渡
+  const path = shortest(anchorNode.get(a), anchorNode.get(b));
+  if (!path) throw new Error(`${a} → ${b} 不连通`);
+  const pts = path.map((id) => {
+    const [x, z] = nodeXY.get(id);
+    return [round(x), round(z), elevated.has(id) ? 1 : 0];
+  });
+  out.tour.legs[`${a}>${b}`] = pts.flat();
+  const straight = Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]);
+  console.log(`路线 ${a} → ${b}：${path.length} 个节点，${lineLength(pts).toFixed(0)} m（直线 ${straight.toFixed(0)} m）`);
+}
+
 // 外滩：浦西沿江一线的历史建筑，夜里整面泛光
 for (const b of out.buildings) {
   if (b[0] === 3 || b[0] === 4 || b[1] < 14) continue;
@@ -471,6 +781,8 @@ console.log(`地标轴线`, landmarkAxes.map((l) => `${l.name} (${l.x.toFixed(0)
 console.log("地标朝向", Object.entries(out.landmarks).map(([n, l]) => `${n} ${l.rotation.toFixed(3)}`).join("；"));
 console.log(`建筑 ${out.buildings.length}（有高度 ${stats.tagged}，按层数 ${stats.levels}，按知名 ${stats.known}，估算 ${stats.estimated}，部件 ${stats.parts}，丢弃 ${stats.dropped}）`);
 console.log(`道路 ${out.roads.length}，绿地 ${out.green.length}，水体 ${out.water.length}`);
+console.log(`天桥与楼梯 ${out.bridges.length}（明珠环中心 ${ringInfo.x}, ${ringInfo.z}，半径 ${ringInfo.r} m），轮渡航线 ${ferryPts.length} 点 / ${lineLength(ferryPts).toFixed(0)} m`);
+console.log(`步行路网 ${nodeXY.size} 个节点`);
 
 // ---------- 调试图 ----------
 const ext = 2300;
@@ -482,6 +794,19 @@ const svg = [
   ...out.buildings.map(([k, h, , c]) => `<polygon points="${c.join(",")}" fill="${["#5b7f96", "#b3a58c", "#d9cdb8", "#b98b78", "#9a9a9a", "#c9b9a0", "#e0c890", "#7fa0b4"][k] ?? "#000"}" stroke="#0003" stroke-width="0.4"/>`),
   ...landmarkAxes.map((l) => `<circle cx="${l.x}" cy="${l.z}" r="14" fill="none" stroke="#e11" stroke-width="4"/>`),
   ...landmarkAxes.map((l) => `<text x="${l.x + 18}" y="${l.z}" font-size="60" fill="#c00">${l.name}</text>`),
+  ...out.bridges.map(([k, w, ...c]) => {
+    const pts = [];
+    for (let i = 0; i < c.length; i += 3) pts.push(`${c[i]},${c[i + 1]}`);
+    return `<polyline points="${pts.join(" ")}" fill="none" stroke="${k ? "#d80" : "#06c"}" stroke-width="${k ? 2 : w * 0.6}"/>`;
+  }),
+  `<polyline points="${out.ferry.join(" ")}" fill="none" stroke="#0a8" stroke-width="4" stroke-dasharray="14 10"/>`,
+  `<polygon points="${out.monument.ring.join(",")}" fill="#a33"/>`,
+  ...Object.entries(out.tour.legs).map(([, c]) => {
+    const pts = [];
+    for (let i = 0; i < c.length; i += 3) pts.push(`${c[i]},${c[i + 1]}`);
+    return `<polyline points="${pts.join(" ")}" fill="none" stroke="#e11" stroke-width="5"/>`;
+  }),
+  ...Object.entries(out.tour.anchors).map(([id, [x, z]]) => `<circle cx="${x}" cy="${z}" r="10" fill="#e11"/><text x="${x + 14}" y="${z - 12}" font-size="44" fill="#900">${id}</text>`),
   `</svg>`,
 ].join("\n");
 await writeFile(`${DIR}.osm/debug.svg`, svg);

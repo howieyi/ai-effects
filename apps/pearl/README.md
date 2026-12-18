@@ -4,8 +4,14 @@
 
 ![陆家嘴实机画面](previews/skyline.jpg)
 
+## 快速开始
+
+在仓库根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm dev:pearl`，打开 http://localhost:5176 。浏览器需要支持 WebGL 2。也可以单独运行 `pnpm --filter @swayline/pearl dev`。
+
 ```sh
-pnpm dev:pearl   # 在仓库根目录运行，默认端口 5176
+pnpm --filter @swayline/pearl test      # 漫游碰撞与观光路线检查
+pnpm --filter @swayline/pearl build
+pnpm --filter @swayline/pearl typecheck
 ```
 
 ## 第一人称漫游
@@ -93,6 +99,12 @@ node scripts/fetch-osm.mjs    # 从 Overpass API 下载，公共实例繁忙时�
 node scripts/build-osm.mjs    # 投影、分类、估算高度，并输出调试图 .osm/debug.svg
 ```
 
+## 验证
+
+`pnpm --filter @swayline/pearl test` 检查九层起点、方向、对角移动速度、碰撞与沿墙滑动，以及自动观光的播放、镜头连续性、暂停、导航和退出。
+
+其余部分靠类型检查和构建保证一致性，渲染效果需要人眼核对。楼体、室内和城区全部由程序生成，没有外部模型或贴图文件；城区的位置与尺寸数据来自 OpenStreetMap。
+
 ## 截图机位
 
 地址栏参数可以直达指定机位，方便核对渲染效果：`?view=skyline|pearl|jinmao|swfc|shanghai&shot=overview|base|crown&time=day|dusk|night&ui=0`，`&cam=theta,phi,radius,x,y,z` 直接指定外观机位（角度为弧度，其余为米），`&tour=<站序号或 id>&warp=<秒>` 直达自动观光的某一站。`node scripts/shots.mjs 名称=查询串` 用无头 Chrome 把这些机位拍到 `.shots/`；无头模式偶尔会拍到一帧黑屏，重拍即可。
@@ -134,4 +146,8 @@ scripts/
   shots.mjs             无头 Chrome 截图
 ```
 
-塔体、室内和城区全部由程序生成，没有外部模型或贴图文件；城区的位置与尺寸数据来自 OpenStreetMap。
+## 素材与许可
+
+周边城区的建筑轮廓、道路、绿地、水体和黄浦江中心线来自 [OpenStreetMap](https://www.openstreetmap.org/copyright)，© OpenStreetMap 贡献者，按 [ODbL](https://www.openstreetmap.org/copyright) 授权使用。
+
+站点简介里的票价和开放时间来自公开攻略，仅供参考，以官方公告为准。场景不代表实际开放状态或实地导航路线。

@@ -1,7 +1,8 @@
 # AI Effects
 
-用 TypeScript 和 React 实现的四个交互特效示例。
+用 TypeScript 实现的五个交互特效示例。
 
+- **[AirDraw 空中画板](apps/airdraw)** 用摄像头跟踪指尖，伸食指绘制、比 V 抬笔，也可以比六拍照、翻看本地照片墙。
 - **[汽水铺](apps/drinks)** 使用三维罐体和实时水面渲染，支持拖动、切换四款国产汽水概念包装和自选混装。
 - **Swayline** 使用摆锤运动控制画面切换。运动和几何计算位于 `packages/swayline-core`，React 组件位于 `packages/swayline-react`。
 - **[KOMA](apps/koma/README.md)** 是一个 3D 时装展示页。拖动转盘选择角色，进入单人视图后可聚焦服饰细节。
@@ -15,6 +16,7 @@
 pnpm install --frozen-lockfile
 pnpm dev         # Swayline
 pnpm dev:koma    # KOMA，另开终端可同时运行
+pnpm dev:airdraw # 空中画板
 pnpm dev:drinks  # 汽水铺
 pnpm dev:pearl   # 陆家嘴天际线
 ```

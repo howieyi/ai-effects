@@ -76,3 +76,63 @@ it('drops incomplete holds after loss, time jumps and invalid timestamps', () =>
     expect(s.update([], gap + 260, 1).progress).toBe(0)
   }
 })
+
+function photoPose(kind: 'heart' | 'ok' | 'peace' | 'palm' | 'fist') {
+  const p = hand()
+  function set(i: number, x: number, y: number) {
+    p[i] = { x: 0.5 + 0.11 * x, y: 0.5 + 0.11 * y, z: 0 }
+  }
+  set(4, -0.2, 0.2)
+  set(18, 0.46, -0.3)
+  set(20, 0.46, 0.15)
+  if (kind === 'peace' || kind === 'palm') {
+    set(8, -0.68, -0.95)
+    set(12, -0.06, -1.04)
+  }
+  if (kind === 'ok' || kind === 'heart') {
+    set(3, -0.73, 0.12)
+    set(4, -0.54, -0.46)
+    set(8, -0.57, -0.51)
+  }
+  if (kind === 'palm' || kind === 'ok') {
+    set(12, -0.12, -1.01)
+    set(16, 0.26, -0.92)
+    set(20, 0.63, -0.78)
+  }
+  return p
+}
+
+it.each(['peace', 'ok', 'heart'] as const)(
+  'recognizes %s from either hand, including swapped detection order',
+  (kind) => {
+    const s = new Shutter()
+    const pose = photoPose(kind).map((p) => ({ x: 1 - p.y, y: 0.5 + (p.x - 0.5) * 1.7, z: 0 }))
+    const empty = photoPose('fist')
+    for (let i = 0; i < 20; i++) {
+      const result = s.update(i % 2 ? pose : empty, i * 50, 1.7, i % 2 ? empty : pose)
+      expect(s.pose).toBe(kind)
+      expect(result.fire).toBe(i === 9)
+    }
+  },
+)
+it('does not accumulate across gestures or shoot again when changing pose without release', () => {
+  const s = new Shutter()
+  for (let t = 0; t <= 400; t += 50) s.update(photoPose('heart'), t, 1)
+  expect(s.update(photoPose('peace'), 450, 1).progress).toBe(0)
+  for (let t = 500; t <= 900; t += 50)
+    expect(s.update(photoPose('peace'), t, 1).fire).toBe(t === 900)
+  for (let t = 950; t <= 1600; t += 50) expect(s.update(photoPose('ok'), t, 1).fire).toBe(false)
+  for (let t = 1650; t <= 1900; t += 50) s.update(photoPose('palm'), t, 1)
+  for (let t = 1950; t <= 2400; t += 50)
+    expect(s.update(photoPose('ok'), t, 1).fire).toBe(t === 2400)
+})
+it('ignores a fist, open palm, closed V and a pinch against the palm', () => {
+  const narrow = photoPose('peace')
+  narrow[8]!.x = narrow[12]!.x
+  const pinch = photoPose('heart')
+  pinch[8]!.y = pinch[4]!.y = 0.51
+  for (const p of [photoPose('palm'), photoPose('fist'), narrow, pinch]) {
+    const s = new Shutter()
+    for (let t = 0; t <= 800; t += 50) expect(s.update(p, t, 1).progress).toBe(0)
+  }
+})

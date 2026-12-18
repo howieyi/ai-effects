@@ -1,20 +1,23 @@
+import { readHands } from './hands'
 import { loadDetector } from './detector'
 
 let detector: Awaited<ReturnType<typeof loadDetector>>
 
-self.onmessage = async ({ data }: MessageEvent<string | { image: ImageBitmap }>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<{ base: string; numHands: number } | { image: ImageBitmap }>) => {
   try {
-    if (typeof data === 'string') {
-      detector = await loadDetector(data, true)
+    if ('base' in data) {
+      detector = await loadDetector(data.base, true, data.numHands)
       self.postMessage('ready')
     } else {
-      const points = detector.detect(data.image).landmarks[0] ?? []
+      const points = readHands(detector.detect(data.image))
       self.postMessage(points)
     }
   } catch (error) {
     console.warn('AirDraw worker unavailable', error)
     self.postMessage('failed')
   } finally {
-    if (typeof data !== 'string') data.image.close()
+    if ('image' in data) data.image.close()
   }
 }

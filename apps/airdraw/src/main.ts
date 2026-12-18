@@ -18,6 +18,9 @@ import {
 } from 'lucide'
 import { AirInput } from './air-input'
 import { Tracker } from './tracker'
+import { Monitor } from './monitor'
+import { PenControl } from './pen-control'
+import type { GestureMode } from './gesture'
 import { Paper } from './paper'
 
 createIcons({
@@ -43,22 +46,24 @@ const canvas = $<HTMLCanvasElement>('#paper')
 const paper = new Paper(canvas)
 const video = $('video') as HTMLVideoElement
 const dialog = $<HTMLDialogElement>('dialog')
-let gesture = new AirInput()
-const switcher = $('#gestureMode')
-const pointing = () => gesture.mode === 'point'
-switcher.onclick = (event) => {
-  if (!(event.target instanceof HTMLButtonElement)) return
-  if (event.target.dataset.mode === gesture.mode) return
+const control = new PenControl()
+const monitor = new Monitor(canvas, () => resetHand())
+let gesture = new AirInput('dual')
+const switcher = $<HTMLSelectElement>('#gestureMode')
+const independent = () => gesture.mode === 'dual' || gesture.mode === 'space'
+const hints = {
+  dual: '右手食指移动，左手握拳或按住空格画画',
+  space: '右手食指移动，按住空格画画，松开抬笔',
+  point: '伸出食指画画，比个 V 抬笔',
+  pinch: '拇指和食指捏合绘制，松开抬笔',
+}
+const waiting = () => (independent() ? '请将右手放入画面' : '请将一只手放入画面')
+switcher.onchange = () => {
   resetHand()
-  gesture = new AirInput(pointing() ? 'pinch' : 'point')
-  for (const button of switcher.querySelectorAll('button'))
-    button.setAttribute('aria-pressed', String(button === event.target))
-  $('#intro p').textContent = pointing()
-    ? '伸出食指画画，比个 V 抬笔'
-    : '拇指和食指捏合绘制，松开抬笔'
-  if (mode === 'on' && !paused)
-    setStatus(pointing() ? '伸出食指画画 · 比 V 抬笔' : '捏合绘制 · 松开抬笔')
-  event.target.blur()
+  gesture = new AirInput(switcher.value as GestureMode)
+  $('#intro p').textContent = hints[gesture.mode]
+  if (mode === 'on' && !paused) setStatus(waiting())
+  switcher.blur()
 }
 const stability = $<HTMLSelectElement>('#stability')
 stability.onchange = () => {
@@ -212,12 +217,27 @@ canvas.onlostpointercapture = (e) => {
   }
 }
 
+let acceptAfter = 0
 function resetHand() {
+  acceptAfter = performance.now()
+  control.reset(acceptAfter)
+  clearTracking()
+}
+function clearTracking() {
   if (airDrawing) lift()
   gesture.reset()
   cursor.hidden = $('#target').hidden = true
 }
 document.addEventListener('visibilitychange', resetHand)
+let unfocused = false
+window.addEventListener('blur', () => {
+  unfocused = true
+  resetHand()
+})
+window.addEventListener('focus', () => {
+  unfocused = false
+  resetHand()
+})
 function setStatus(message: string) {
   if (status.textContent !== message) status.textContent = message
 }
@@ -261,50 +281,120 @@ function previewMotion() {
 }
 const tracker = new Tracker(
   video,
-  (points, time, frame) => {
-    if (mode !== 'on' || paused || pointer !== null || dialog.open) return
-    const { project, inside, aspect } = projection()
-    const hand = gesture.update(frame ?? video, points, time, aspect)
-    if (hand) showPosition(hand)
-    if (!hand) {
-      if (airDrawing && gesture.waitingForHand) return previewMotion()
-      resetHand()
-      setStatus('请将一只手放入画面')
-      return
-    }
-    if (hand.breakStroke || !hand.down) lift()
-    const { x, y } = project(hand)
-    if (!inside({ x, y })) {
-      lift()
-      cursor.hidden = true
-      setStatus('指尖请移回白框内')
-      if (!zoom.hidden) setStatus('指尖请移向镜头中央')
-      return
-    }
-    cursor.classList.toggle('down', hand.down)
-    const hint = pointing() ? '伸出食指画画 · 比 V 抬笔' : '捏合绘制 · 松开抬笔'
-    setStatus(
-      hand.down
-        ? (erasing ? '擦除中' : '绘制中') + (pointing() ? ' · 比 V 抬笔' : ' · 松开抬笔')
-        : hint,
+  (right, time, frame, state) => {
+    if (
+      mode !== 'on' ||
+      paused ||
+      pointer !== null ||
+      dialog.open ||
+      monitor.replaying ||
+      unfocused ||
+      time < acceptAfter
     )
-    if (hand.down && (!erasing || paper.hasInk)) {
-      const samples = airDrawing ? hand.bridge.map(project) : []
+      return
+    const { project, inside, aspect } = projection()
+    const points = independent() ? right : (state?.single ?? right)
+    const tip = points[8]
+    const raw = tip && project({ x: 1 - tip.x, y: tip.y })
+    const command = control.update(state?.left ?? 'missing', time, gesture.mode === 'space')
+    const context = {
+      mode: gesture.mode,
+      left: state?.left,
+      source: independent() ? command.reason : gesture.mode,
+      strength: Number(stability.value),
+      erasing,
+    }
+    const hand = gesture.update(frame ?? video, points, time, aspect, command.down)
+    const source = independent()
+      ? command.reason
+      : gesture.mode === 'point'
+        ? '单手食指'
+        : '单手捏合'
+    if (!hand) {
+      const holding = airDrawing && gesture.waitingForHand
+      const loss = !state
+        ? '视频中断'
+        : tip
+          ? '手部定位不稳'
+          : independent()
+            ? '右手丢失'
+            : '手部丢失'
+      monitor.record(
+        time,
+        raw,
+        false,
+        loss + (holding ? ' · 等待补点' : ' · ' + source),
+        !holding,
+        raw,
+        context,
+      )
+      if (holding) return previewMotion()
+      clearTracking()
+      setStatus(waiting())
+      return
+    }
+    showPosition(hand)
+    const boundary = !airDrawing || hand.breakStroke
+    const jump = airDrawing && hand.breakStroke
+    if (hand.breakStroke || !hand.down) lift()
+    const position = project(hand)
+    if (!inside(position)) {
+      lift()
+      monitor.record(time, position, false, '指尖越界', true, raw, context)
+      setStatus(zoom.hidden ? '指尖请移回白框内' : '指尖请移向镜头中央')
+      return
+    }
+    const drawing = hand.down && (!erasing || paper.hasInk)
+    cursor.classList.toggle('down', drawing)
+    const tipText =
+      gesture.mode === 'dual'
+        ? command.reason === '请先张开左手'
+          ? command.reason
+          : '左手握拳或按住空格'
+        : gesture.mode === 'space'
+          ? '按住空格绘制'
+          : hints[gesture.mode]
+    setStatus(
+      hand.down && !drawing
+        ? '暂无可擦除的笔迹'
+        : drawing
+          ? (erasing ? '擦除中' : '绘制中') + ' · ' + source
+          : tipText,
+    )
+    let broken = hand.breakStroke || (drawing && boundary)
+    const samples = drawing && airDrawing ? hand.bridge.map(project) : []
+    if (drawing) {
       if (!samples.every(inside)) {
         lift()
+        broken = true
         samples.length = 0
       }
       if (!airDrawing && hand.start && inside(project(hand.start)))
         samples.push(project(hand.start))
-      samples.push({ x, y })
+      samples.push(position)
       paper.drawSamples(samples, erasing ? '' : color, size(), Number(stability.value))
       if (!airDrawing) sync()
       airDrawing = true
       previewMotion()
     }
+    const reason = jump
+      ? (hand.breakReason ?? '重新定位')
+      : !boundary && broken
+        ? '补点越界'
+        : source
+    monitor.record(time, position, drawing, reason, broken, raw, { ...context, samples })
   },
   stopCamera,
   (time) => {
+    if (
+      mode === 'on' &&
+      !paused &&
+      !dialog.open &&
+      !monitor.replaying &&
+      !unfocused &&
+      pointer === null
+    )
+      monitor.sample(time)
     if (!airDrawing || mode !== 'on' || paused || erasing || dialog.open || pointer !== null) return
     gesture.sample(video, time, video.videoWidth / video.videoHeight)
     previewMotion()
@@ -313,6 +403,7 @@ const tracker = new Tracker(
 
 function stopCamera(error?: string) {
   tracker.stop()
+  monitor.stop()
   resetHand()
   paused = false
   pause.hidden = true
@@ -333,6 +424,7 @@ camera.onclick = async () => {
   $('#camera span').textContent = '取消开启'
   try {
     await tracker.start()
+    monitor.reset()
     mode = 'on'
     camera.blur()
     pause.hidden = false
@@ -341,7 +433,7 @@ camera.onclick = async () => {
     preview.hidden = false
     $('#camera span').textContent = '关闭摄像头'
     status.classList.add('live')
-    setStatus('请将一只手放入画面')
+    setStatus(waiting())
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') return
     stopCamera(e instanceof Error ? e.message : '摄像头启动失败')
@@ -361,7 +453,7 @@ pause.onclick = () => {
   resetHand()
   pause.textContent = paused ? '继续手势' : '暂停手势'
   status.classList.toggle('live', !paused)
-  setStatus(paused ? '手势已暂停' : '请将一只手放入画面')
+  setStatus(paused ? '手势已暂停' : waiting())
 }
 const studio = setupStudio()
 $('#openStudio').onclick = () => {
@@ -375,7 +467,7 @@ function applyRoute() {
 window.addEventListener('hashchange', applyRoute)
 applyRoute()
 window.onkeydown = (e) => {
-  if (studio.active) return
+  if (studio.active || monitor.replaying) return
   if (dialog.open || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
     return
   const key = e.key.toLowerCase()
@@ -388,8 +480,21 @@ window.onkeydown = (e) => {
   }
   if (key === 'b') $('#pen').click()
   if (key === 'e') $('#eraser').click()
-  if (key === ' ' && mode === 'on') {
+  if (mode !== 'on' || e.altKey) return
+  if (key === 'p' && !e.repeat) pause.click()
+  if (key === ' ') {
     e.preventDefault()
-    if (!e.repeat) pause.click()
+    if (e.repeat || pointer !== null) return
+    if (!independent()) return pause.click()
+    if (!paused && control.space(true, performance.now())) {
+      acceptAfter = performance.now()
+      clearTracking()
+    }
   }
 }
+window.addEventListener('keyup', (event) => {
+  if (event.key !== ' ' || !control.space(false, performance.now())) return
+  acceptAfter = performance.now()
+  clearTracking()
+  setStatus('空格已松开')
+})

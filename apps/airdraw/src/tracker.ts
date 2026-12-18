@@ -1,3 +1,4 @@
+import { HandRouter, type HandState } from './hands'
 import type { Landmark } from './detector'
 import { createSampler } from './detector-client'
 
@@ -20,7 +21,13 @@ export class Tracker {
 
   constructor(
     private video: HTMLVideoElement,
-    private onFrame: (points: Landmark[], time: number, frame?: HTMLCanvasElement) => void,
+    private onFrame: (
+      points: Landmark[],
+      time: number,
+      frame?: HTMLCanvasElement,
+      state?: HandState,
+      second?: Landmark[],
+    ) => void,
     private onError: (message: string) => void,
     private onSample?: (now: number) => void,
   ) {}
@@ -73,9 +80,9 @@ export class Tracker {
       signal.throwIfAborted()
 
       loadingModel = true
-      const detect = await createSampler(signal, fail)
+      const detect = await createSampler(signal, fail, 2)
       signal.throwIfAborted()
-      this.trackFrames(detect, signal, fail)
+      this.trackFrames(detect, signal, fail, photo)
     } catch (error) {
       signal.throwIfAborted()
       this.stop()
@@ -89,8 +96,10 @@ export class Tracker {
     detect: Awaited<ReturnType<typeof createSampler>>,
     signal: AbortSignal,
     fail: (message: string) => void,
+    photo: boolean,
   ) {
     const video = this.video
+    const router = new HandRouter()
     let lastTime = -1
     let lastSample = -Infinity
     let visibleHand = false
@@ -108,10 +117,15 @@ export class Tracker {
       lastSample = now
       lastTime = video.currentTime
       const epoch = generation
-      detect(video, now, (points, time, frame) => {
+      detect(video, now, (hands, time, frame) => {
         if (signal.aborted || document.hidden || generation !== epoch) return
-        visibleHand = points.length > 0
-        this.onFrame(points, time, frame)
+        visibleHand = hands.length > 0
+        if (photo) {
+          this.onFrame(hands[0]?.points ?? [], time, frame, undefined, hands[1]?.points)
+          return
+        }
+        const { points, state } = router.update(hands, time, video.videoWidth / video.videoHeight)
+        this.onFrame(points, time, frame, state)
       })
       this.onSample?.(now)
     }

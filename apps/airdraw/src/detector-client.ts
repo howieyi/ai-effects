@@ -1,23 +1,24 @@
-import type { Landmark } from './detector'
+import { readHands, type Hand } from './hands'
 
-type Deliver = (points: Landmark[], time: number, frame?: HTMLCanvasElement) => void
+type Deliver = (points: Hand[], time: number, frame?: HTMLCanvasElement) => void
 type Sample = (video: HTMLVideoElement, time: number, deliver: Deliver) => void
 
 export async function createSampler(
   signal: AbortSignal,
   fail: (message: string) => void,
+  numHands = 2,
 ): Promise<Sample> {
   const base = `${import.meta.env.BASE_URL}vision`
   async function local(): Promise<Sample> {
     const { loadDetector } = await import('./detector')
-    const detector = await loadDetector(base)
+    const detector = await loadDetector(base, false, numHands)
     if (signal.aborted) detector.close()
     signal.throwIfAborted()
     signal.addEventListener('abort', () => detector.close(), { once: true })
     return (video, time, deliver) => {
-      let points: Landmark[]
+      let points: Hand[]
       try {
-        points = detector.detect(video).landmarks[0] ?? []
+        points = readHands(detector.detect(video))
       } catch {
         fail('手势识别中断，请重新开启摄像头。')
         return
@@ -113,7 +114,7 @@ export async function createSampler(
     )
   }
   worker.onerror = recover
-  worker.onmessage = ({ data }: MessageEvent<'ready' | 'failed' | Landmark[]>) => {
+  worker.onmessage = ({ data }: MessageEvent<'ready' | 'failed' | Hand[]>) => {
     clearTimeout(timer)
     if (data === 'failed') return recover()
     if (data === 'ready') return ready()
@@ -126,7 +127,7 @@ export async function createSampler(
       sample(next.video, performance.now(), next.deliver)
   }
   timer = window.setTimeout(recover, 10000)
-  worker.postMessage(new URL(base, document.baseURI).href)
+  worker.postMessage({ base: new URL(base, document.baseURI).href, numHands })
   await started
   return sample
 }

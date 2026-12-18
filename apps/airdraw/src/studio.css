@@ -738,3 +738,50 @@ body.in-studio {
     height: 58px;
   }
 }
+
+#poseGuide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 96%;
+  gap: 6px;
+  margin: 5px 0 12px;
+}
+#studio #poseGuide button {
+  height: 34px;
+  font-size: 13px;
+  border-radius: 18px;
+  padding: 0 12px;
+}
+#studio #poseGuide button[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: #d6fc8366;
+  background: #d6fc8314;
+}
+@media (max-width: 540px) {
+  #studio #poseGuide button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  #poseGuide {
+    max-width: 300px;
+  }
+  #meter {
+    left: 12px;
+    transform: none;
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  #meter span {
+    font-size: 16px;
+  }
+}
+@media (max-height: 470px) {
+  .studio-intro {
+    overflow-y: auto;
+    justify-content: safe center;
+  }
+  .studio-intro > * {
+    flex-shrink: 0;
+  }
+}

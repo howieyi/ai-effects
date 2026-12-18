@@ -12,12 +12,13 @@
     <div class="angle br"></div>
     <div class="studio-intro">
       <img src="/shaka.svg" alt="伸出拇指和小指，收起中间三指" />
-      <h2>比个六，拍一张</h2>
-      <p>伸出拇指和小指，保持半秒自动拍照</p>
+      <h2>摆个手势，拍一张</h2>
+      <div id="poseGuide" role="group" aria-label="点击查看手势示范"></div>
+      <p id="poseHint" aria-live="polite">任选一种手势，保持半秒自动拍照</p>
       <button id="startPhoto"><i data-lucide="camera"></i><span>开启相机</span></button>
       <p id="localNote"></p>
     </div>
-    <div id="meter" hidden><span>🤙</span><b id="cue" role="status"></b></div>
+    <div id="meter" hidden><span aria-hidden="true"></span><b id="cue" role="status"></b></div>
     <button id="power" hidden><i data-lucide="power"></i>关闭相机</button>
     <div id="shootControls" hidden>
       <div id="looks" aria-label="照片滤镜" role="group">

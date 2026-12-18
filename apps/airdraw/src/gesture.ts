@@ -1,7 +1,14 @@
 type Landmark = { x: number; y: number; z: number }
-export type GestureMode = 'point' | 'pinch'
+export type GestureMode = 'point' | 'pinch' | 'dual' | 'space'
 type Position = { x: number; y: number }
-type Cursor = { start?: Position; x: number; y: number; down: boolean; breakStroke: boolean }
+type Cursor = {
+  breakReason?: string
+  start?: Position
+  x: number
+  y: number
+  down: boolean
+  breakStroke: boolean
+}
 
 // Allow two lost 30 fps frames plus scheduling jitter, measured from the
 // last observation, not from the most recent empty detector result.
@@ -49,10 +56,23 @@ export class Gesture {
     return this.previousPalm
   }
 
-  update(points: Landmark[], time: number, aspect: number, visualMatch = false): Cursor | null {
+  update(
+    points: Landmark[],
+    time: number,
+    aspect: number,
+    visualMatch = false,
+    command = false,
+  ): Cursor | null {
     const dt = time - this.lastTime
     const timeout = visualMatch ? visualRecoveryMs : recoveryMs
-    if (points.length === 0 && this.last?.down && dt > 0 && dt <= timeout) {
+    const external = this.mode === 'dual' || this.mode === 'space'
+    if (
+      (!external || command) &&
+      points.length === 0 &&
+      this.last?.down &&
+      dt > 0 &&
+      dt <= timeout
+    ) {
       this.missing = true
       return null
     }
@@ -113,17 +133,17 @@ export class Gesture {
       ? Math.min(0.42, reach + Math.max(acceleration, travel))
       : Math.max(swipe, Math.min(0.44, reach + Math.max(dt * 0.003, travel)))
     const scaleChange = last ? palm / this.previousPalm : 1
-    const breakStroke =
-      !last ||
-      dt <= 0 ||
-      dt > (this.missing ? timeout : 180) ||
-      move > (visualMatch && this.missing ? 0.68 : limit) ||
-      scaleChange < 0.55 ||
-      scaleChange > 1.8
+    let breakReason: string | undefined
+    if (dt <= 0 || dt > (this.missing ? timeout : 180)) breakReason = '帧间隔异常'
+    else if (move > (visualMatch && this.missing ? 0.68 : limit)) breakReason = '指尖位置突变'
+    else if (scaleChange < 0.55 || scaleChange > 1.8) breakReason = '手掌大小突变'
+    const breakStroke = !last || !!breakReason
     if (breakStroke) this.releasePeak = 0
     const wasDown = !breakStroke && !!last?.down
     let active: boolean
-    if (this.mode === 'point') {
+    if (external) {
+      active = command
+    } else if (this.mode === 'point') {
       const indexJoint = points[6],
         middleJoint = points[10],
         middleTip = points[12]
@@ -178,7 +198,7 @@ export class Gesture {
       this.closeSince = time
       this.start = { x, y }
     }
-    const down = this.closeSince !== null && time - this.closeSince >= 12
+    const down = external ? command : this.closeSince !== null && time - this.closeSince >= 12
 
     // Low-pass tiny tremors, shortening the time constant on larger moves.
     // Snap to the tip at contact so the hover path doesn't leak into ink.
@@ -193,7 +213,8 @@ export class Gesture {
       down,
       breakStroke,
     }
-    if (down && !wasDown) {
+    if (last && breakReason) this.last.breakReason = breakReason
+    if (!external && down && !wasDown) {
       this.last.start = this.start
       this.start = undefined
     }

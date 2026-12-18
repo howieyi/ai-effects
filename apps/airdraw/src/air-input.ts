@@ -51,7 +51,7 @@ export class AirInput {
     return [...this.pending, ...this.live]
   }
 
-  update(video: Frame, points: Landmark[], time: number, aspect: number) {
+  update(video: Frame, points: Landmark[], time: number, aspect: number, command = false) {
     const between = this.live.filter((p) => p.time < time - 5)
     this.live = this.live.filter((p) => p.time > time + 5)
 
@@ -86,6 +86,7 @@ export class AirInput {
       time,
       aspect,
       points.length ? confirmed : !!this.preview && time - this.matchedAt <= 60,
+      command,
     )
     if (!hand) {
       if (!this.waitingForHand) this.reset()

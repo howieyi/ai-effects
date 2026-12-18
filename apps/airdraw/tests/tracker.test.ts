@@ -5,7 +5,10 @@ vi.mock('@mediapipe/tasks-vision', () => ({
   FilesetResolver: { forVisionTasks: async () => ({}) },
   HandLandmarker: {
     createFromOptions: async () => ({
-      detect: () => ({ landmarks: [[{ x: 0.5, y: 0.5, z: 0 }]] }),
+      detect: () => ({
+        handedness: [],
+        landmarks: [[{ x: 0.5, y: 0.5, z: 0 }], [{ x: 0.2, y: 0.5, z: 0 }]],
+      }),
       close: vi.fn(),
     }),
   },
@@ -13,7 +16,7 @@ vi.mock('@mediapipe/tasks-vision', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function setup(withCallbacks: boolean) {
+async function setup(withCallbacks: boolean, photo = false) {
   let now = 0
   let watch!: () => void
   let present!: VideoFrameRequestCallback
@@ -42,7 +45,7 @@ async function setup(withCallbacks: boolean) {
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   const onFrame = vi.fn()
   const tracker = new Tracker(video as unknown as HTMLVideoElement, onFrame, vi.fn())
-  await tracker.start()
+  await tracker.start(photo)
   function tick(ms: number, frame: number, callback = false) {
     now = ms
     video.currentTime = frame / 60
@@ -51,6 +54,15 @@ async function setup(withCallbacks: boolean) {
   }
   return { tick, onFrame, tracker, video, track }
 }
+
+it('passes both photo hands without filtering by handedness', async () => {
+  const { tick, onFrame, tracker } = await setup(true, true)
+  tick(16, 1, true)
+  expect(onFrame).toHaveBeenCalledWith([{ x: 0.5, y: 0.5, z: 0 }], 16, undefined, undefined, [
+    { x: 0.2, y: 0.5, z: 0 },
+  ])
+  tracker.stop()
+})
 
 it('samples new frames, falls back on callback stalls and stops both loops', async () => {
   const { tick, onFrame, tracker, video, track } = await setup(true)
@@ -121,6 +133,7 @@ it('processes the freshest frame immediately without queueing stale images', asy
   })
   const controller = new AbortController()
   const start = createSampler(controller.signal, vi.fn())
+  expect(posted).toHaveBeenCalledWith(expect.objectContaining({ numHands: 2 }))
   reply('ready')
   const sample = await start
   const video = { readyState: 4, videoWidth: 640, videoHeight: 480 } as HTMLVideoElement

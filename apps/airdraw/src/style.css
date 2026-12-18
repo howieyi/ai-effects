@@ -627,52 +627,11 @@ form {
     bottom: 80px;
   }
 }
-#gestureMode {
-  display: flex;
-  position: absolute;
-  top: 20px;
-  left: 22px;
-  gap: 2px;
-  background: white;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  padding: 4px;
-  border-radius: 14px;
-  height: 40px;
-  font-size: 13px;
-  color: #64718a;
-}
-#gestureMode button {
-  height: 100%;
-  font-size: inherit;
-  padding: 0 11px;
-  border-radius: 10px;
-}
-#gestureMode button[aria-pressed='true'] {
-  background: #e9f0ff;
-  color: #2056d9;
-}
-@media (max-width: 740px), (max-height: 650px) {
-  #gestureMode {
-    top: 52px;
-    left: 12px;
-    font-size: 12px;
-    height: 34px;
-  }
-  #gestureMode button {
-    padding: 0 9px;
-  }
-}
-@media (min-width: 741px) and (min-height: 611px) and (max-height: 690px) {
-  #gestureMode {
-    top: 10px;
-    left: 100px;
-  }
-}
+#gestureMode,
 #stability {
   position: absolute;
   top: 20px;
-  left: 180px;
+  left: 154px;
   height: 40px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -685,32 +644,52 @@ form {
   font-weight: 550;
   padding: 0 9px;
 }
-@media (max-width: 740px), (max-height: 650px) {
+
+#gestureMode {
+  left: 22px;
+  width: 124px;
+}
+dialog {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+@media (max-width: 740px), (max-height: 610px) {
+  #gestureMode,
   #stability {
     top: 52px;
-    left: 154px;
+    left: 124px;
     height: 34px;
     font-size: 12px;
     padding: 0 4px;
   }
-}
-@media (max-width: 405px) {
-  #gestureMode button {
-    padding: 0 5px;
-  }
-  #stability {
-    left: 128px;
-  }
-}
-@media (max-width: 340px) {
-  #stability {
-    top: 92px;
+  #gestureMode {
     left: 12px;
+    width: 104px;
+  }
+  #status {
+    max-width: 64%;
+    white-space: normal;
+    line-height: 1.2;
+    padding: 4px 8px;
+  }
+}
+@media (min-width: 741px) and (max-width: 924px) {
+  #status {
+    top: 72px;
   }
 }
 @media (min-width: 741px) and (min-height: 611px) and (max-height: 690px) {
+  #gestureMode {
+    left: 88px;
+    top: 10px;
+  }
   #stability {
-    top: 55px;
-    left: 100px;
+    left: 88px;
+    top: 56px;
+  }
+}
+@media (max-width: 366px) {
+  #stability {
+    width: 78px;
   }
 }

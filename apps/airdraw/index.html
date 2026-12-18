@@ -43,7 +43,7 @@
       <div id="intro">
         <img src="/hello.svg" alt="" draggable="false" />
         <h2>在空中，画点什么？</h2>
-        <p>伸出食指画画，比个 V 抬笔</p>
+        <p>右手食指移动，左手握拳或按住空格画画</p>
       </div>
       <section id="tools" aria-label="绘画工具">
         <button id="pen" title="画笔 (B)" aria-label="画笔" aria-pressed="true">
@@ -64,10 +64,12 @@
         </div>
       </section>
       <div id="status" role="status">摄像头未开启</div>
-      <div id="gestureMode" role="group" aria-label="绘制手势">
-        <button data-mode="point" aria-pressed="true">食指画</button
-        ><button data-mode="pinch" aria-pressed="false">捏合画</button>
-      </div>
+      <select id="gestureMode" aria-label="落笔方式">
+        <option value="dual">双手 + 空格</option>
+        <option value="space">仅空格</option>
+        <option value="point">单手 · 食指</option>
+        <option value="pinch">单手 · 捏合</option>
+      </select>
       <select id="stability" aria-label="手势笔迹防抖" title="调整下一笔的手势防抖强度">
         <option value="0">防抖关</option>
         <option value="0.65" selected>标准防抖</option>
@@ -100,12 +102,16 @@
         <button aria-label="关闭"><i data-lucide="x"></i></button>
       </form>
       <h2>手势指南</h2>
-      <h3>🖐️　张开手，找到光标</h3>
-      <p>面对摄像头，让一只手完整入镜。在预览白框内移动食指，画板上的圆圈会跟着指尖走。</p>
-      <h3>☝️　食指画，双指停</h3>
-      <p>只伸食指就能画，拇指自然放松。伸出中指比个 V 就能换位置，收起中指继续画。</p>
-      <h3>👌　也可以选「捏合画」</h3>
-      <p>拇指轻碰食指尖绘制，分开抬笔。按空格键可暂停或继续识别。</p>
+      <h3>☝️　右手定位，左手控制</h3>
+      <p>右手食指在预览白框里移动。左手在镜头左侧握拳画画，张开就停，两只手尽量别重叠。</p>
+      <h3>⌨️　按住空格画，松开停</h3>
+      <p>空格优先。松开后如左手还握拳，请先张开。选「仅空格」可忽略左手。按 P 暂停或继续。</p>
+      <h3>✌️　也可以用单手</h3>
+      <p>
+        左上角选「单手 · 食指」时，伸食指画、比 V 停。选「单手 · 捏合」时，拇指轻碰食指画、分开停。
+      </p>
+      <h3>📈　查看轨迹</h3>
+      <p>点击性能栏回放最近的指尖轨迹，检查断笔位置。回放不改变作品。</p>
       <h3>✏️　随时切换工具</h3>
       <p>
         手抖时选「强防抖」，写小字时用「标准防抖」。设置从下一笔生效。点击色块换色，点击圆点调整粗细。

@@ -17,7 +17,7 @@ import {
 } from 'lucide'
 import { Tracker } from './tracker'
 import { Swipe } from './swipe'
-import { Shutter } from './shutter'
+import { Shutter, poses } from './shutter'
 import { Photos, type Photo } from './photos'
 
 const looks = [
@@ -344,6 +344,33 @@ export function setupStudio() {
       }),
   )
 
+  const badge = get('meter').querySelector('span')!
+  const symbols = Object.values(poses)
+    .map(([symbol]) => symbol)
+    .join('')
+  for (const [symbol, name, hint] of Object.values(poses)) {
+    const button = document.createElement('button')
+    button.textContent = symbol + ' ' + name
+    button.title = hint
+    button.onclick = () => {
+      get('poseHint').textContent = hint + '，保持半秒'
+      for (const item of get('poseGuide').children)
+        item.setAttribute('aria-pressed', String(item === button))
+    }
+    get('poseGuide').append(button)
+  }
+  function showPose(progress = 0, locked = false) {
+    const current = shutter.pose && (progress || locked) ? poses[shutter.pose] : undefined
+    const icon = current?.[0] ?? symbols
+    const hint = locked
+      ? '松开手势，再拍一张'
+      : current
+        ? current[1] + ' · 保持住…'
+        : '保持半秒拍照'
+    if (badge.textContent !== icon) badge.textContent = icon
+    if (get('cue').textContent !== hint) get('cue').textContent = hint
+    get('snap').style.setProperty('--progress', progress * 360 + 'deg')
+  }
   function sync() {
     if (wall.open) storageInfo()
     const active = state === 'live'
@@ -351,8 +378,7 @@ export function setupStudio() {
     root.querySelector<HTMLElement>('.studio-intro')!.hidden = active
     get('startPhoto').querySelector('span')!.textContent =
       state === 'loading' ? '正在开启 · 取消' : '开启相机'
-    get('cue').textContent = '比六保持半秒，自动拍照'
-    get('snap').style.setProperty('--progress', '0deg')
+    showPose()
   }
   function stop(message?: string) {
     generation++
@@ -364,23 +390,19 @@ export function setupStudio() {
   }
   const tracker = new Tracker(
     video,
-    (points, time) => {
+    (points, time, _frame, _state, second) => {
       if (state !== 'live' || document.hidden || root.hidden) return
       if (wall.open) {
         if (!grid && photos.length > 1) {
+          // Switching between two palms can look like a large lateral swipe.
+          if (second) return swipe.reset()
           const shift = swipe.update(points, time, video.videoWidth / video.videoHeight)
           if (shift) display(selected + shift, true)
         }
         return
       }
-      const result = shutter.update(points, time, video.videoWidth / video.videoHeight)
-      const hint = result.locked
-        ? '松开手势，再拍一张'
-        : result.progress
-          ? '保持手势…'
-          : '比六保持半秒，自动拍照'
-      if (get('cue').textContent !== hint) get('cue').textContent = hint
-      get('snap').style.setProperty('--progress', result.progress * 360 + 'deg')
+      const result = shutter.update(points, time, video.videoWidth / video.videoHeight, second)
+      showPose(result.progress, result.locked)
       if (result.fire) void capture()
     },
     stop,

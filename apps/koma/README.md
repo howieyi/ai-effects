@@ -1,4 +1,4 @@
-# @swayline/koma
+# KOMA · 3D 时装展示
 
 KOMA「Character Couture · S01」—— 3D 时尚 lookbook 页面。
 
@@ -8,13 +8,16 @@ KOMA「Character Couture · S01」—— 3D 时尚 lookbook 页面。
 本实现与参考实现（纯 HTML/JS 版 lookbook）在**画面、交互、数值**上保持 1:1：
 版式、字体、数据、镜头参数、转盘贴图、拖拽惯性、换人转场都逐项对齐。
 
+## 快速开始
+
+在仓库根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm dev:koma`，打开 http://localhost:5174 。浏览器需要支持 WebGL 2。也可以单独运行 `pnpm --filter @swayline/koma dev`。
+
 ```bash
-pnpm --filter @swayline/koma dev      # http://127.0.0.1:5174
 pnpm --filter @swayline/koma build
 pnpm --filter @swayline/koma typecheck
 ```
 
-## 目录
+## 代码结构
 
 ```
 src/
@@ -38,7 +41,7 @@ public/models/*.vrm        6 位模特的 VRM
 tools/                     VRM 许可校验与贴图压缩脚本
 ```
 
-## 3D 引擎要点
+## 实现要点
 
 **网格合并**：VRoid 把头发拆成几十上百个小网格（每位模特 60~120 次绘制调用）。
 `loadVrm.ts` 会把「同材质 + 同骨架 + 同父节点」且不带表情的网格合成一个，
@@ -72,7 +75,7 @@ React 只把目标值推进来，所以转场、推镜、聚焦都是连续插�
 重叠时取离指针最近的那个部位中心，小饰品不会抢走大件的命中；
 推近之后焦点会锁在当前部位，避免相邻部位把镜头抢来抢去。
 
-## 交互一览
+## 玩法
 
 | 操作 | 行为 |
 | --- | --- |
@@ -128,6 +131,10 @@ React 只把目标值推进来，所以转场、推镜、聚焦都是连续插�
 node tools/inspect-vrm.mjs public/models/*.vrm      # 校验版本与许可
 node tools/optimize-vrm.mjs <原始模型目录> public/models 1024
 ```
+
+## 验证
+
+`pnpm typecheck` 和 `pnpm build` 通过即可，这个示例没有单元测试。需要人眼确认的是转盘的惯性和吸附、镜头推近到单品时的热点标注，以及商品卡缩略图和模特身上穿的服装是否一致。
 
 ## 素材与许可
 

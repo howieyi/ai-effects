@@ -2,14 +2,16 @@
   "name": "swayline-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "TypeScript monorepo for Swayline pendulum wipe effect",
+  "description": "TypeScript monorepo of interactive visual effects",
   "scripts": {
     "dev": "pnpm --filter @swayline/web dev",
     "dev:koma": "pnpm --filter @swayline/koma dev",
     "dev:drinks": "pnpm --filter @swayline/drinks dev",
+    "dev:airdraw": "pnpm --filter @swayline/airdraw dev",
     "dev:pearl": "pnpm --filter @swayline/pearl dev",
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
     "clean": "pnpm -r exec rm -rf dist .turbo"
   },
   "devDependencies": {

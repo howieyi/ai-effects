@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>AirDraw · 空中画板</title>
+    <link rel="icon" href="/hello.svg" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg viewBox="0 0 47 42" aria-hidden="true">
+          <path
+            d="M4 34C8 25 23 3 29 6S7 27 11 31 34 13 36 17 21 36 30 34L43 27"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="6"
+            stroke-linecap="round"
+          /></svg
+        >AirDraw
+      </h1>
+      <strong>空中画板</strong>
+      <button id="openStudio" title="手势相机" aria-label="手势相机">
+        <i data-lucide="camera"></i><span>手势相机</span>
+      </button>
+      <nav>
+        <button id="undo" title="撤销 (⌘/Ctrl Z)" aria-label="撤销" disabled>
+          <i data-lucide="undo-2"></i>
+        </button>
+        <button id="redo" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做" disabled>
+          <i data-lucide="redo-2"></i>
+        </button>
+        <button id="clear" title="清空画板" aria-label="清空画板" disabled>
+          <i data-lucide="trash-2"></i><span>清空</span>
+        </button>
+        <button id="save" class="primary" title="保存 PNG">
+          <i data-lucide="download"></i>保存<span>图片</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <canvas id="paper" aria-label="画板，按住鼠标或用手指拖动绘制"></canvas>
+      <div id="intro">
+        <img src="/hello.svg" alt="" draggable="false" />
+        <h2>在空中，画点什么？</h2>
+        <p>右手食指移动，左手握拳或按住空格画画</p>
+      </div>
+      <section id="tools" aria-label="绘画工具">
+        <button id="pen" title="画笔 (B)" aria-label="画笔" aria-pressed="true">
+          <i data-lucide="pencil"></i>
+        </button>
+        <button id="eraser" title="橡皮擦 (E)" aria-label="橡皮擦" aria-pressed="false">
+          <i data-lucide="eraser"></i>
+        </button>
+        <hr />
+        <div id="colors"></div>
+        <label title="自选颜色"><input id="custom" type="color" aria-label="自选颜色" /></label>
+        <hr />
+        <button id="size" title="调整粗细" aria-label="调整粗细" popovertarget="widths">
+          <b></b>
+        </button>
+        <div popover id="widths">
+          <output></output><input type="range" min="1" max="48" aria-label="粗细" />
+        </div>
+      </section>
+      <div id="status" role="status">摄像头未开启</div>
+      <select id="gestureMode" aria-label="落笔方式">
+        <option value="dual">双手 + 空格</option>
+        <option value="space">仅空格</option>
+        <option value="point">单手 · 食指</option>
+        <option value="pinch">单手 · 捏合</option>
+      </select>
+      <select id="stability" aria-label="手势笔迹防抖" title="调整下一笔的手势防抖强度">
+        <option value="0">防抖关</option>
+        <option value="0.65" selected>标准防抖</option>
+        <option value="1">强防抖</option>
+      </select>
+      <div id="controls">
+        <button id="pause" hidden>暂停手势</button
+        ><button id="camera" class="primary">
+          <i data-lucide="video"></i><span>开启摄像头</span>
+        </button>
+        <small><i data-lucide="mouse-pointer-2"></i>也可以直接用鼠标或触屏绘制</small>
+      </div>
+      <aside hidden>
+        <video muted playsinline></video>
+        <div id="bounds"></div>
+        <div id="target" hidden></div>
+        <button id="collapse" aria-label="收起预览" title="收起预览">
+          <i data-lucide="minimize-2"></i>
+        </button>
+      </aside>
+      <button id="expand" hidden title="展开预览" aria-label="展开预览">
+        <i data-lucide="scan-face"></i>
+      </button>
+      <button id="help"><i data-lucide="circle-help"></i>手势指南</button>
+      <div id="cursor" hidden></div>
+      <div id="toast" role="alert" hidden></div>
+    </main>
+    <dialog>
+      <form method="dialog">
+        <button aria-label="关闭"><i data-lucide="x"></i></button>
+      </form>
+      <h2>手势指南</h2>
+      <h3>☝️　右手定位，左手控制</h3>
+      <p>右手食指在预览白框里移动。左手在镜头左侧握拳画画，张开就停，两只手尽量别重叠。</p>
+      <h3>⌨️　按住空格画，松开停</h3>
+      <p>空格优先。松开后如左手还握拳，请先张开。选「仅空格」可忽略左手。按 P 暂停或继续。</p>
+      <h3>✌️　也可以用单手</h3>
+      <p>
+        左上角选「单手 · 食指」时，伸食指画、比 V 停。选「单手 · 捏合」时，拇指轻碰食指画、分开停。
+      </p>
+      <h3>📈　查看轨迹</h3>
+      <p>点击性能栏回放最近的指尖轨迹，检查断笔位置。回放不改变作品。</p>
+      <h3>✏️　随时切换工具</h3>
+      <p>
+        手抖时选「强防抖」，写小字时用「标准防抖」。设置从下一笔生效。点击色块换色，点击圆点调整粗细。
+      </p>
+      <small>视频只在本机处理，不会上传或保存。刷新前请保存作品。</small>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

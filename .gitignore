@@ -5,3 +5,5 @@ dist
 .vite
 .osm
 .shots
+
+.claude/logs

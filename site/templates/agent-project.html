@@ -1,0 +1,97 @@
+<section class="debug">
+  <a href="agent.html">← AI Agent 开发课程</a>
+  <h1>客服 Agent 实战台</h1>
+  <p>
+    同一笔退货申请，换个场景会怎样？逐步查看订单 O-17 的查询、审批和工单记录。
+  </p>
+  <div class="console">
+    <div class="settings">
+      <label
+        >模拟场景
+        <select id="mode"></select></label
+      ><span>业务端工单 <b id="count">0</b> 份</span
+      ><button id="reset">重新开始 ↺</button>
+    </div>
+    <div class="bench">
+      <div>
+        <div class="overline">执行轨迹</div>
+        <div id="history" role="group" aria-label="回看已执行步骤"></div>
+      </div>
+      <section aria-live="polite">
+        <div class="overline" id="step"></div>
+        <h2 id="title"></h2>
+        <p id="detail"></p>
+        <pre id="payload" tabindex="0" aria-label="本步数据，JSON 格式"></pre>
+        <div class="inspector">
+          <a id="related"></a><button id="latest" hidden>回到最新一步 →</button>
+        </div>
+      </section>
+    </div>
+    <div class="settings">
+      <span id="status" role="status"></span
+      ><button id="again" hidden>再试一次 ↺</button>
+      <div id="actions">
+        <button id="auto">自动演示</button
+        ><button id="next" class="primary">下一步 →</button>
+      </div>
+      <div id="decision" hidden>
+        <button id="reject">拒绝</button
+        ><button class="primary" id="confirm">确认申请</button>
+      </div>
+    </div>
+  </div>
+  <p>
+    本地模拟使用虚构数据和预设模型回答。切换场景会清空记录。点击轨迹可回看数据，推进时从最新一步继续。
+  </p>
+  <div class="guide">
+    <section>
+      <h2>试着找出失败的原因</h2>
+      <p>
+        先走一遍正常申请，再试“提交后响应丢失”。当程序没收到回执时，看看顶部的工单数。沿用原业务编号查询，会多出一份工单吗？
+      </p>
+      <p>
+        换成“确认后参数变化”，对照确认和写入时的
+        quantity（数量）。为什么已经点过确认，程序还会拒绝？
+      </p>
+      <a href="learn/system-design/">回看系统架构 →</a>　<a
+        href="learn/system-design/#code"
+        >运行完整代码 →</a
+      >
+    </section>
+    <section>
+      <h2>在本机演示断线恢复</h2>
+      <p>
+        安装 Node.js 20 或更高版本，<a href="js/support-agent.mjs" download
+          >下载 support-agent.mjs ↓</a
+        >，在保存文件的目录打开终端。第一行演示断线恢复，第二行检查六种结果。
+      </p>
+      <pre>
+node support-agent.mjs
+node support-agent.mjs --test</pre>
+      <p>工单只保存在内存中。真实系统还需接入登录身份、持久存储和审计记录。</p>
+      <p>
+        想从第一行开始写？<a href="agent.html#setup">查看 36 步项目指南 →</a>
+      </p>
+      <details>
+        <summary>选做 · 接入真实模型（可能产生费用）</summary>
+        <p>
+          按
+          <a href="https://developers.openai.com/api/docs/quickstart/"
+            >OpenAI 入门指南</a
+          >
+          在本机安全设置环境变量 OPENAI_API_KEY，再把 OPENAI_MODEL 设为支持
+          <a
+            href="https://developers.openai.com/api/docs/guides/function-calling/"
+            >工具调用</a
+          >
+          的模型名。不要把密钥填入网页或提交到仓库。
+        </p>
+        <pre>node support-agent.mjs --live</pre>
+        <p>
+          这条命令向模型服务发送虚构的订单查询，最多三轮，只开放只读工具。对比模型答复
+          answer 和订单记录 verifiedStatus，检查是否一致。
+        </p>
+      </details>
+    </section>
+  </div>
+</section>

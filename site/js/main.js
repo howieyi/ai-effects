@@ -1,297 +1,320 @@
-// kim · AI Effects 作品集 —— 首屏水波、卡片实时预览与滚动显现
-import * as THREE from "../vendor/three.module.js";
-
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-/* =========================================================
-   1. 首屏 3D 水波
-   ========================================================= */
-function initWave() {
-  const canvas = document.getElementById("gl");
-  const hero = document.getElementById("top");
-  if (!canvas || !hero) return;
-
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  } catch {
-    document.body.classList.add("no-webgl");
-    return;
-  }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
-  camera.position.set(0, 2.4, 12);
-  camera.lookAt(0, 0.4, -8);
-
-  const uniforms = {
-    uTime: { value: 0 },
-    uMouse: { value: new THREE.Vector2(0, -6) },
-    uRipple: { value: 0 },
-    uFade: { value: 1 },
-    uColorLow: { value: new THREE.Color("#04133c") },
-    uColorHigh: { value: new THREE.Color("#2f7dff") },
-    uColorSky: { value: new THREE.Color("#8fdcff") },
-  };
-
-  const geometry = new THREE.PlaneGeometry(120, 70, 260, 150);
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, 0, -22);
-
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      uniform vec2 uMouse;
-      uniform float uRipple;
-      varying vec2 vUv;
-      varying float vHeight;
-      varying float vDepth;
-      varying vec3 vNormal;
-      varying vec3 vWorld;
-
-      float wave(vec2 p, float t) {
-        float h = 0.0;
-        h += sin(p.x * 0.21 + t * 0.65) * 0.95;
-        h += sin(p.y * 0.29 - t * 0.48) * 0.65;
-        h += sin((p.x * 0.6 + p.y * 0.8) * 0.4 + t * 0.85) * 0.38;
-        h += sin((p.x * -0.5 + p.y * 0.9) * 0.72 - t * 1.25) * 0.2;
-        h += sin(p.x * 1.7 + p.y * 1.3 + t * 1.9) * 0.06;
-        float d = distance(p, uMouse);
-        h += sin(d * 1.3 - t * 4.2) * exp(-d * 0.14) * 1.25 * uRipple;
-        return h;
-      }
-
-      void main() {
-        vUv = uv;
-        vec3 p = position;
-        float h = wave(p.xz, uTime);
-        // 有限差分求法线，水面才有明暗和高光
-        float e = 0.28;
-        float hx = wave(p.xz + vec2(e, 0.0), uTime);
-        float hz = wave(p.xz + vec2(0.0, e), uTime);
-        p.y += h;
-        vHeight = h;
-        vNormal = normalize(vec3(h - hx, e, h - hz));
-        vec4 world = modelMatrix * vec4(p, 1.0);
-        vWorld = world.xyz;
-        vec4 mv = viewMatrix * world;
-        vDepth = -mv.z;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColorLow;
-      uniform vec3 uColorHigh;
-      uniform vec3 uColorSky;
-      uniform float uFade;
-      varying vec2 vUv;
-      varying float vHeight;
-      varying float vDepth;
-      varying vec3 vNormal;
-      varying vec3 vWorld;
-
-      void main() {
-        vec3 n = normalize(vNormal);
-        vec3 v = normalize(cameraPosition - vWorld);
-        float fresnel = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-
-        // 低角度的侧逆光，在朝向镜头的浪尖上打出高光
-        vec3 lightDir = normalize(vec3(0.28, 0.42, -0.86));
-        float spec = pow(max(dot(reflect(-lightDir, n), v), 0.0), 95.0);
-
-        float crest = smoothstep(-1.7, 2.0, vHeight);
-        vec3 color = mix(uColorLow, uColorHigh, crest * 0.8);
-        color += uColorSky * fresnel * 0.5;
-        color += vec3(0.86, 0.97, 1.0) * spec * 1.1;
-
-        vec2 grid = vUv * vec2(180.0, 105.0);
-        vec2 g = abs(fract(grid - 0.5) - 0.5) / fwidth(grid);
-        float line = 1.0 - min(min(g.x, g.y), 1.0);
-        color += uColorSky * line * 0.16;
-
-        float edge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x)
-                   * smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
-        float fog = 1.0 - smoothstep(20.0, 70.0, vDepth);
-        float nearFade = smoothstep(0.6, 5.0, vDepth);
-        float alpha = (0.86 + line * 0.1) * edge * fog * nearFade * uFade;
-
-        gl_FragColor = vec4(color, alpha);
-      }
-    `,
-  });
-
-  const surface = new THREE.Mesh(geometry, material);
-  scene.add(surface);
-
-  // ---- 鼠标涟漪：把指针投影到水面上 ----
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const hit = new THREE.Vector3();
-  const mouseTarget = new THREE.Vector2(0, -6);
-  let rippleTarget = 0;
-
-  window.addEventListener(
-    "pointermove",
-    (e) => {
-      ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      if (raycaster.ray.intersectPlane(waterPlane, hit)) {
-        mouseTarget.set(hit.x, hit.z);
-        rippleTarget = 1;
-      }
-    },
-    { passive: true },
-  );
-  window.addEventListener("pointerleave", () => (rippleTarget = 0));
-
-  let scrollP = 0;
-  let heroH = window.innerHeight;
-  function applyLayout() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // 窄屏时把镜头拉远一点，水面不至于挤成一条线
-    camera.fov = w < 720 ? 54 : 42;
-    camera.updateProjectionMatrix();
-    heroH = hero.offsetHeight || h;
-    scrollP = clamp(window.scrollY / (heroH * 0.9), 0, 1);
-  }
-  window.addEventListener("resize", applyLayout);
-  window.addEventListener("scroll", () => (scrollP = clamp(window.scrollY / (heroH * 0.9), 0, 1)), { passive: true });
-  applyLayout();
-
-  const startedAt = performance.now();
-  let last = startedAt;
-
-  function frame(now = performance.now()) {
-    const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
-    uniforms.uTime.value = reducedMotion ? 3 : (now - startedAt) / 1000;
-
-    uniforms.uMouse.value.lerp(mouseTarget, 1 - Math.pow(0.001, dt));
-    uniforms.uRipple.value += (rippleTarget - uniforms.uRipple.value) * (1 - Math.pow(0.02, dt));
-
-    const fade = Math.pow(1 - scrollP, 1.4);
-    uniforms.uFade.value = fade;
-    surface.position.y = -scrollP * 3.2;
-
-    renderer.render(scene, camera);
-    if (!reducedMotion) requestAnimationFrame(frame);
-  }
-
-  if (reducedMotion) {
-    frame();
-    window.addEventListener("resize", () => frame());
-    window.addEventListener("scroll", () => frame(), { passive: true });
-  } else {
-    requestAnimationFrame(frame);
-  }
+import { ambient } from "./ambient.js";
+const tint = ambient(document.querySelector("#field"));
+const search = document.querySelector(".filters input");
+const strip = document.querySelector(".thumbs");
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+let paused = motion.matches;
+let onScreen = true;
+let mounted, pending;
+const stageControl = document.createElement("button");
+stageControl.className = "playback";
+function unmount() {
+  clearTimeout(pending);
+  mounted?.disconnect();
+  mounted?.frame.remove();
+  mounted = null;
+  stageControl.remove();
 }
-
-/* =========================================================
-   2. 卡片实时预览：悬停时把独立部署的作品装进卡片
-   ========================================================= */
-function initPreviews() {
-  // 触屏设备不做实时预览，直接给「进入体验」
-  if (window.matchMedia("(hover: none)").matches) return;
-
-  let active = null;
-  let timer = 0;
-
-  function fit(frame, box) {
-    const scale = box.width / 1440;
-    frame.style.transform = `scale(${scale})`;
-  }
-
-  function show(card) {
-    if (active === card) return;
-    hide();
-    const box = card.querySelector(".work__frame");
-    if (!box) return;
+function play() {
+  unmount();
+  if (!onScreen || indexed || document.hidden || dialog.open) return;
+  const card = cards[current];
+  const box = card.querySelector(".poster");
+  card.append(stageControl);
+  stageControl.title = paused ? "播放动态演示" : "停止动态演示";
+  stageControl.textContent = paused ? "▶  播放演示" : "加载中";
+  stageControl.setAttribute("aria-label", paused ? "播放演示" : "停止演示");
+  stageControl.classList.toggle("playing", !paused);
+  if (paused) return;
+  pending = setTimeout(() => {
     const frame = document.createElement("iframe");
-    frame.className = "work__preview";
-    frame.src = card.dataset.demo;
-    frame.title = "";
-    frame.setAttribute("aria-hidden", "true");
+    frame.allow = "camera 'none'; microphone 'none'; autoplay 'none'";
+    frame.title = card.querySelector("h2").textContent.trim() + " 动态演示";
     frame.tabIndex = -1;
-    frame.setAttribute("allow", "camera; fullscreen");
-    box.appendChild(frame);
-    fit(frame, box.getBoundingClientRect());
-    const observer = new ResizeObserver(() => fit(frame, box.getBoundingClientRect()));
+    frame.setAttribute("aria-hidden", "true");
+    frame.src = card.dataset.source;
+    frame.addEventListener("load", () => {
+      if (frame !== mounted?.frame) return;
+      frame.classList.add("ready");
+      stageControl.textContent = "LIVE";
+    });
+    const fit = () => {
+      const width = Math.max(
+        box.clientWidth,
+        box.clientWidth < 600 ? 440 : 1000,
+      );
+      const scale = box.clientWidth / width;
+      frame.width = width;
+      frame.height = Math.ceil(box.clientHeight / scale);
+      frame.style.transform = "scale(" + scale + ")";
+    };
+    const observer = new ResizeObserver(fit);
+    mounted = { frame, disconnect: () => observer.disconnect() };
+    fit();
+    box.append(frame);
     observer.observe(box);
-    frame._observer = observer;
-    card.classList.add("is-live");
-    active = card;
-  }
-
-  function hide() {
-    if (!active) return;
-    const frame = active.querySelector(".work__preview");
-    if (frame) {
-      frame._observer?.disconnect();
-      frame.remove();
-    }
-    active.classList.remove("is-live");
-    active = null;
-  }
-
-  document.querySelectorAll(".work[data-demo]").forEach((card) => {
-    card.addEventListener("pointerenter", (e) => {
-      if (e.pointerType !== "mouse") return;
-      clearTimeout(timer);
-      timer = setTimeout(() => show(card), 160);
-    });
-    card.addEventListener("pointerleave", () => {
-      clearTimeout(timer);
-      hide();
-    });
-  });
-
-  // 页面切到后台时释放预览，避免后台空跑 WebGL
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) hide();
+  }, 180);
+}
+stageControl.onclick = () => {
+  paused = !paused;
+  play();
+  stageControl.focus({ preventScroll: true });
+};
+motion.onchange = () => {
+  paused = motion.matches;
+  play();
+};
+function centerThumb() {
+  if (indexed) return;
+  const target = thumbs[current];
+  strip.scrollTo({
+    left: target.offsetLeft + (target.offsetWidth - strip.clientWidth) / 2,
+    behavior: motion.matches ? "instant" : "smooth",
   });
 }
+window.addEventListener("resize", centerThumb);
+const searchText = new WeakMap();
+function keywords(card) {
+  if (!searchText.has(card)) {
+    const details = card
+      .querySelector("template")
+      .content.querySelector(".copy");
+    searchText.set(
+      card,
+      [
+        card.dataset.slug,
+        card.querySelector(".caption").textContent,
+        details.textContent,
+      ]
+        .join(" ")
+        .toLowerCase(),
+    );
+  }
+  return searchText.get(card);
+}
+function filter() {
+  const term = search.value.toLowerCase().trim();
+  let matches = 0;
+  cards.forEach((card) => {
+    card.hidden = indexed && !keywords(card).includes(term);
+    if (!card.hidden) matches++;
+  });
+  document.querySelector(".filters small").textContent = String(
+    matches,
+  ).padStart(2, "0");
+  document.querySelector(".empty").hidden = !!matches;
+}
+search.oninput = filter;
+document.querySelector(".empty button").onclick = () => {
+  search.value = "";
+  filter();
+  search.focus();
+};
+const works = document.querySelector(".works");
+const cards = [...works.querySelectorAll("article")];
+const thumbs = [...document.querySelectorAll(".thumbs button")];
+thumbs.forEach((button) => (button.title = button.getAttribute("aria-label")));
+const dialog = document.querySelector("dialog[aria-label=作品信息]");
+const content = document.querySelector("#content");
+const grid = document.querySelector("#grid");
+const gallery = document.querySelector("#gallery");
+let current = 0;
+let indexed = false;
 
-/* =========================================================
-   3. 滚动显现与导航
-   ========================================================= */
-function initReveal() {
-  const items = document.querySelectorAll(".reveal");
-  if (reducedMotion || !("IntersectionObserver" in window)) {
-    items.forEach((el) => el.classList.add("is-in"));
+function select(index, updateURL = true) {
+  const n = cards.length;
+  current = (index + n) % n;
+  cards.forEach((card, i) => {
+    let offset = (i - current + n) % n;
+    if (offset > n / 2) offset -= n;
+    card.dataset.pos = offset;
+    card.style.setProperty("--side", Math.sign(offset));
+    card.inert = !indexed && Math.abs(offset) > 1;
+    // Keep one extra poster on each side ready for the next transition.
+    card.hidden = indexed ? card.hidden : Math.abs(offset) > 2;
+    const link = card.querySelector(".poster");
+    link.setAttribute(
+      "aria-label",
+      (indexed || offset ? "展示" : "进入体验") +
+        " · " +
+        card.querySelector("h2").textContent.trim(),
+    );
+    link.tabIndex = indexed || !offset ? 0 : -1;
+    thumbs[i].setAttribute("aria-current", i === current);
+  });
+  document.querySelector(".count span").textContent = String(
+    current + 1,
+  ).padStart(2, "0");
+  document
+    .querySelector(".count")
+    .style.setProperty("--progress", (current + 1) / n);
+  tint(cards[current].dataset.tint);
+  centerThumb();
+  play();
+  if (updateURL)
+    history.replaceState(null, "", "#work-" + cards[current].dataset.slug);
+}
+function view(isGrid, index = current, updateURL = true) {
+  const returnToStage =
+    indexed && !isGrid && works.contains(document.activeElement);
+  indexed = isGrid;
+  document.body.classList.toggle("indexed", indexed);
+  grid.setAttribute("aria-pressed", indexed);
+  gallery.setAttribute("aria-pressed", !indexed);
+  filter();
+  select(index, updateURL);
+  window.scrollTo(0, 0);
+  if (returnToStage)
+    cards[current].querySelector(".poster").focus({ preventScroll: true });
+}
+function restore() {
+  if (location.hash === "#top") {
+    view(false, current);
     return;
   }
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-in");
-        io.unobserve(entry.target);
-      });
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+
+  const i = cards.findIndex(
+    (card) => location.hash === "#work-" + card.dataset.slug,
   );
-  items.forEach((el) => io.observe(el));
+  view(location.hash === "#works", Math.max(i, 0), false);
+  if (location.hash === "#about" || location.hash === "#stack")
+    show(document.querySelector("#bio"));
 }
+grid.onclick = () => {
+  view(true, current, false);
+  history.replaceState(null, "", "#works");
+};
+gallery.onclick = () => {
+  if (indexed) view(false);
+};
+thumbs.forEach(
+  (button, i) =>
+    (button.onclick = () => {
+      if (i !== current) select(i);
+    }),
+);
+document
+  .querySelectorAll(".arrows button")
+  .forEach(
+    (button, i) => (button.onclick = () => select(current + (i ? 1 : -1))),
+  );
+document.addEventListener("keydown", (e) => {
+  if (
+    !onScreen ||
+    indexed ||
+    document.querySelector("dialog[open]") ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey
+  )
+    return;
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  e.preventDefault();
+  const focus = works.contains(document.activeElement);
+  select(current + (e.key === "ArrowRight" ? 1 : -1));
+  if (focus)
+    cards[current].querySelector(".poster").focus({ preventScroll: true });
+});
 
-function initNav() {
-  const nav = document.getElementById("nav");
-  if (!nav) return;
-  const update = () => nav.classList.toggle("is-scrolled", window.scrollY > 24);
-  window.addEventListener("scroll", update, { passive: true });
-  update();
+let start = null;
+let dragged = false;
+works.addEventListener("pointerdown", (e) => {
+  dragged = false;
+  if (indexed || !e.isPrimary || e.button !== 0 || !e.target.closest(".poster"))
+    return;
+  start = e.clientX;
+});
+works.addEventListener("pointermove", (e) => {
+  if (start === null || !e.isPrimary) return;
+  const dx = e.clientX - start;
+  if (Math.abs(dx) < 7 && !dragged) return;
+  if (!dragged) works.setPointerCapture(e.pointerId);
+  dragged = true;
+  works.classList.add("dragging");
+  works.style.setProperty(
+    "--drag",
+    Math.sign(dx) * Math.min(150, Math.abs(dx) * 0.65) + "px",
+  );
+});
+function finish(e) {
+  if (start === null || !e.isPrimary) return;
+  const dx = e.clientX - start;
+  works.classList.remove("dragging");
+  works.style.removeProperty("--drag");
+  if (e.type === "pointerup" && dragged && Math.abs(dx) > 35)
+    select(current - Math.sign(dx));
+  start = null;
 }
+window.addEventListener("pointerup", finish);
+window.addEventListener("pointercancel", finish);
+cards.forEach((card, i) => {
+  card.querySelector(".poster").onclick = (e) => {
+    if (dragged && e.detail) {
+      e.preventDefault();
+      return;
+    }
+    if (indexed && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      view(false, i);
+      return;
+    }
+    if (!indexed && i !== current) {
+      e.preventDefault();
+      select(i);
+    }
+  };
+  card.querySelector(".info").onclick = () =>
+    show(card.querySelector("template"));
+});
 
-initWave();
-initPreviews();
-initReveal();
-initNav();
+let observer;
+function stopPreview() {
+  observer?.disconnect();
+  content.querySelector("iframe")?.remove();
+  const button = content.querySelector(".preview button");
+  if (button) button.textContent = "实时预览";
+}
+function show(template) {
+  unmount();
+  stopPreview();
+  content.replaceChildren(template.content.cloneNode(true));
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  const box = content.querySelector(".preview");
+  if (!box) return;
+  box.querySelector("button").onclick = (e) => {
+    if (box.querySelector("iframe")) return stopPreview();
+    const frame = document.createElement("iframe");
+    frame.src = box.dataset.demo;
+    frame.title = "实时预览";
+    frame.tabIndex = -1;
+    frame.allow = "camera 'none'; microphone 'none'; autoplay 'none'";
+    box.append(frame);
+    observer = new ResizeObserver(
+      () => (frame.style.transform = "scale(" + box.clientWidth / 1440 + ")"),
+    );
+    observer.observe(box);
+    e.currentTarget.textContent = "关闭预览";
+  };
+}
+document.querySelector("#about").onclick = () =>
+  show(document.querySelector("#bio"));
+dialog.onclose = () => {
+  stopPreview();
+  play();
+};
+dialog.onclick = (e) => {
+  if (e.target === dialog) dialog.close();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopPreview();
+  play();
+});
+window.addEventListener("hashchange", restore);
+restore();
+
+new IntersectionObserver(([entry]) => {
+  if (onScreen === entry.isIntersecting) return;
+  onScreen = entry.isIntersecting;
+  play();
+}).observe(works);

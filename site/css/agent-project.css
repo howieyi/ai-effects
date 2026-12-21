@@ -1,0 +1,284 @@
+.debug {
+  padding: clamp(22px, 3vw, 48px) 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.debug a,
+.debug summary {
+  color: #81d8ff;
+  cursor: pointer;
+}
+.debug h1 {
+  font-size: clamp(30px, 4vw, 56px);
+  line-height: 1.24;
+  letter-spacing: -0.035em;
+  margin-top: 14px;
+}
+.debug p {
+  color: #b7c4d6;
+  line-height: 1.9;
+  margin: 8px 0 18px;
+}
+.console {
+  border: 1px solid #ffffff25;
+  border-radius: 14px;
+  overflow: hidden;
+  margin: 24px auto 12px;
+  background: #101923;
+}
+.console [hidden] {
+  display: none;
+}
+.settings,
+.settings > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.settings {
+  padding: 16px 24px;
+  justify-content: space-between;
+}
+.settings b {
+  color: #ff9663;
+  font: bold 20px monospace;
+}
+.debug button,
+.debug select {
+  background: #1b2c3f;
+  color: #def;
+  border-radius: 9px;
+  font: inherit;
+  padding: 9px 14px;
+  border: 1px solid #ffffff18;
+}
+.debug button:hover,
+.debug button[aria-pressed="true"] {
+  background: #204464;
+  color: white;
+}
+.debug .primary {
+  background: var(--accent);
+  color: #100b08;
+  font-weight: bold;
+}
+.debug .primary:hover {
+  background: #ff9256;
+  color: #100b08;
+}
+.bench,
+.guide {
+  display: grid;
+  grid-template-columns: minmax(248px, 28%) minmax(0, 1fr);
+}
+.bench {
+  border-block: 1px solid var(--line);
+  background: linear-gradient(120deg, #0e1928, #0d1a29);
+}
+.bench > * {
+  padding: 24px;
+  min-width: 0;
+}
+.bench > div {
+  border-right: 1px solid var(--line);
+  background: #0b1420;
+}
+.bench h2 {
+  margin-top: 10px;
+}
+#history {
+  margin-top: 12px;
+  display: grid;
+  gap: 4px;
+}
+#history button {
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  position: relative;
+  font-size: 15px;
+  color: #b7c9db;
+  padding: 8px 10px;
+}
+#history button:hover {
+  background: #172638;
+}
+#history button[aria-pressed="true"] {
+  background: #20384e;
+  color: #eef7ff;
+  border-left-color: var(--accent);
+}
+#history button:focus-visible {
+  outline-offset: -2px;
+}
+#history {
+  max-height: 352px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.debug a:hover,
+.debug summary:hover {
+  color: #ff9c70;
+}
+.debug button {
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.debug button:active {
+  transform: translateY(1px);
+}
+#payload {
+  line-height: 1.7;
+  scrollbar-color: #345975 transparent;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#status[data-state="approval"] {
+  color: #ffad87;
+}
+#status[data-state="end"] {
+  color: #9bdcff;
+}
+.inspector {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 40px;
+}
+.inspector button {
+  font-size: 14px;
+  padding: 7px 12px;
+}
+.debug .settings:last-child {
+  background: #122132;
+}
+.debug p {
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.debug .console + p {
+  font-size: 14px;
+  color: #9daec4;
+}
+.debug .guide {
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.guide h2 {
+  font-size: clamp(21px, 1.8vw, 28px);
+}
+.guide section {
+  min-width: 0;
+}
+.settings label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.settings select {
+  cursor: pointer;
+}
+.bench #detail {
+  min-height: 3.8em;
+}
+#history:empty {
+  padding: 14px 0;
+}
+#history:empty:before {
+  content: "点击「下一步」接收请求";
+  color: var(--sub);
+}
+.debug pre {
+  background: #060e19;
+  padding: 16px;
+  border-radius: 12px;
+  color: #82d8ff;
+  white-space: pre-wrap;
+  font: 14px/1.65 monospace;
+}
+#payload {
+  height: 215px;
+  overflow: auto;
+}
+.guide {
+  grid-template-columns: 1fr 1fr;
+  gap: 4vw;
+  margin-top: 46px;
+}
+@media (max-width: 760px) {
+  .bench,
+  .guide {
+    grid-template-columns: 100%;
+  }
+  .bench > *,
+  .settings {
+    padding: 14px;
+  }
+  .settings,
+  .debug button,
+  .debug select {
+    font-size: 14px;
+  }
+  .settings > div {
+    margin-left: auto;
+  }
+  #history {
+    display: flex;
+    overflow: auto;
+  }
+  #history button {
+    white-space: nowrap;
+  }
+  .bench > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px;
+  }
+  #history {
+    margin-top: 6px;
+  }
+  #history:empty {
+    padding: 7px 0;
+  }
+  #history button {
+    font-size: 14px;
+  }
+  .settings {
+    gap: 10px;
+  }
+  .settings:first-child label {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .settings:first-child select {
+    flex: 1;
+    min-width: 0;
+  }
+  .debug .guide {
+    margin-top: 28px;
+    padding-top: 24px;
+    gap: 28px;
+  }
+  .bench #detail {
+    min-height: 0;
+  }
+  .debug pre {
+    padding: 12px;
+    font-size: 13px;
+  }
+  #payload {
+    height: 145px;
+  }
+  .debug p {
+    font-size: 15px;
+  }
+  .bench h2 {
+    font-size: 21px;
+  }
+}

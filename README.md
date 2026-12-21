@@ -1,6 +1,6 @@
 # AI Effects
 
-用 TypeScript 实现的五个交互特效示例。每个示例是一个独立的 pnpm workspace 包，可以单独启动，也共用同一套类型检查和构建流程。
+用 TypeScript 实现的五个交互特效示例。每个示例是一个独立的 pnpm workspace 包，可以单独启动，也共用同一套类型检查和构建流程。仓库里的 `site/` 是把这些作品和原创内容组织起来的个人站。
 
 | 示例 | 目录 | 端口 | 技术栈 | 玩法 |
 | --- | --- | --- | --- | --- |
@@ -28,6 +28,19 @@ pnpm dev:airdraw # 空中画板  http://localhost:5177
 
 每个命令也可以单独运行，例如 `pnpm --filter @swayline/koma dev`。端口写死在各自的 `vite.config` 里，互相不冲突，可以同时开多个终端。
 
+## 个人站
+
+`site/` 是 kim 的个人站，包含作品展厅、科学知识库、AI Agent 开发课、创作笔记和全站搜索，线上地址 <https://vveq5znj4s8lj.space.mcode.cn>。它是静态站点，由 `site/build.mjs` 生成到 `site/dist`。
+
+```sh
+node site/build.mjs       # 生成 site/dist（含站内演示包 live/）
+node --test site/*.test.mjs   # 课程、Agent 课与实战台测试
+
+python3 -m http.server 8315 --bind 127.0.0.1 --directory site/dist
+```
+
+构建会用各应用自己的 Vite 把站内演示打包到 `site/dist/live/`，部署时发布整个 `site/dist`。新增作品、课程、案例和笔记的写法见 [site/README.md](site/README.md)，界面与排版约定见 [site/UI-REVIEW.md](site/UI-REVIEW.md)。
+
 ## 仓库结构
 
 ```
@@ -40,6 +53,8 @@ apps/
 packages/
   swayline-core/   摆锤运动与几何计算，无框架依赖
   swayline-react/  SwaylineStage 与摆锤挂件组件
+site/              个人站源码与构建脚本，产物在 site/dist
+.deploy-src/pearl/ 陆家嘴部署用的精简源码快照，不含依赖、构建产物和数据缓存
 ```
 
 `packages/` 下的两个包只服务 Swayline，其余示例各自独立。跨包依赖统一走 `workspace:*`。

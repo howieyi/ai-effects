@@ -1,0 +1,10 @@
+{
+  "name": "@swayline/patch-lamb",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "bash mac/build.sh && open dist/PatchLamb.app",
+    "build:mac": "bash mac/build.sh",
+    "check": "bash mac/build.sh && dist/PatchLamb.app/Contents/MacOS/PatchLamb --check"
+  }
+}

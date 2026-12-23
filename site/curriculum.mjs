@@ -6,8 +6,8 @@ export const chapters = [
     "坐标与空间",
     "怎样告诉电脑，一个点在哪里？",
     [
-      ["coordinates", "airdraw", "pearl"],
-      ["vectors", "swayline", "airdraw"],
+      ["coordinates", "airdraw", "pearl", "patch-cat"],
+      ["vectors", "swayline", "airdraw", "patch-cat"],
       ["angles", "swayline", "koma"],
       ["projection", "pearl", "koma"],
     ],
@@ -50,7 +50,7 @@ export const chapters = [
     "计算机视觉",
     "从一连串照片里，找出移动的指尖。",
     [
-      ["sampling", "airdraw"],
+      ["sampling", "airdraw", "patch-cat"],
       ["landmarks", "airdraw"],
       ["tracking", "airdraw"],
       ["smoothing", "airdraw"],

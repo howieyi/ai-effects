@@ -1,0 +1,15 @@
+{
+  "name": "@swayline/patch-cat",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bash mac/build.sh && open dist/PatchCat.app",
+    "dev:boards": "vite --port 5178 --strictPort",
+    "build": "vite build --base=./ --outDir dist/web",
+    "build:mac": "bash mac/build.sh"
+  },
+  "devDependencies": {
+    "vite": "^6.0.11"
+  }
+}

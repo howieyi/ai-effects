@@ -1,6 +1,15 @@
 // Each slug resolves to a Markdown file in knowledge/. A linked work and interactive figure are optional.
 export default [
   {
+    slug: "patch-cat",
+    work: "patch-cat",
+    figure: "patch-cat",
+    wrapBefore: ["为什么"],
+    topic: "运动与交互",
+    summary:
+      "把一次扑跳拆成水平移动和竖直起落，观察屏幕净空和指针位移怎样影响结果。",
+  },
+  {
     slug: "drinks",
     wrapBefore: ["折射、"],
     work: "drinks",

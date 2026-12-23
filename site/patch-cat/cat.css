@@ -1,0 +1,267 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #fff9ed;
+  color: #292439;
+  font:
+    500 15px/1.65 "PingFang SC",
+    system-ui,
+    sans-serif;
+}
+main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.desk {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  flex: 1;
+  min-height: 320px;
+  background:
+    radial-gradient(#49407724 1px, transparent 1.4px) 50% 50%/20px 20px,
+    linear-gradient(150deg, #d7d5ff, #bbb6ef 65%, #ada8e7);
+  user-select: none;
+  cursor: crosshair;
+}
+.preview .desk {
+  height: 100dvh;
+  min-height: 0;
+}
+.preview .controls {
+  display: none;
+}
+.sky {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  display: flex;
+  gap: 0.25em;
+  align-items: center;
+  font:
+    1000 min(11vw, 16vh)/1 "Arial Black",
+    system-ui;
+  letter-spacing: -0.065em;
+  color: #fff8e5;
+  text-shadow: 0 0.035em #8e86cc;
+}
+.sky i {
+  font-style: normal;
+  font-size: 0.6em;
+  color: #ff9552;
+  -webkit-text-stroke: 0.04em #292439;
+}
+.label {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  font: bold clamp(11px, 1.25vw, 18px) monospace;
+  letter-spacing: 0.07em;
+}
+.window {
+  width: min(78%, 860px);
+  position: absolute;
+  top: 77%;
+  height: 55%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffaf0;
+  border: 3px solid;
+  border-radius: 18px;
+  box-shadow: 7px 8px #292439;
+}
+.window div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4%;
+  border-bottom: 2px solid;
+  height: clamp(32px, 7vh, 58px);
+  font-weight: 700;
+  font-size: clamp(11px, 1.3vw, 18px);
+}
+.window i {
+  width: clamp(10px, 1.3vw, 16px);
+  aspect-ratio: 1;
+  border: 2px solid;
+  border-radius: 50%;
+  background: #ff999a;
+}
+.window i + i {
+  background: #ffb36b;
+}
+.window i + i + i {
+  background: #9be0c3;
+}
+.window span {
+  margin-left: auto;
+}
+.window b {
+  display: block;
+  height: clamp(6px, 1.4vh, 12px);
+  background: #cbc6ef;
+  border-radius: 10px;
+  margin: 2.2% 5%;
+  width: 45%;
+}
+.window b + b {
+  width: 67%;
+}
+.window b:last-child {
+  width: 28%;
+}
+#cat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 240/190;
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+#cat:active {
+  cursor: grabbing;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+#toy {
+  position: absolute;
+  width: clamp(23px, 4vw, 58px);
+  pointer-events: none;
+}
+.controls {
+  text-align: center;
+  padding: 18px 14px;
+  border-top: 2px solid;
+}
+.actions,
+nav {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+button,
+a {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.actions button,
+.download {
+  padding: 8px 17px;
+  border: 2px solid;
+  border-radius: 10px;
+  box-shadow: 0 3px #292439;
+  background: #fffdf7;
+  font-weight: 650;
+}
+.actions button:hover,
+.actions button[aria-pressed="true"],
+.download {
+  background: #ffac70;
+}
+.actions button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px;
+}
+#hint {
+  margin: 16px 0 9px;
+  color: #675e75;
+}
+nav {
+  gap: 20px;
+  font-size: 14px;
+  font-weight: 650;
+}
+nav button,
+a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+dialog {
+  color: inherit;
+  width: min(92vw, 510px);
+  border: 2px solid;
+  border-radius: 16px;
+  background: #fff9ed;
+  padding: 24px;
+  max-height: 88dvh;
+}
+dialog::backdrop {
+  background: #211830aa;
+}
+dialog form {
+  float: right;
+  font-size: 26px;
+  line-height: 1;
+}
+dialog h1 {
+  margin: 8px 0;
+  font-size: 24px;
+}
+.download {
+  display: inline-block;
+  text-decoration: none;
+}
+pre {
+  background: #292439;
+  color: white;
+  padding: 12px;
+  border-radius: 10px;
+  overflow: auto;
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .controls {
+    padding: 14px 8px;
+    font-size: 13px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions button {
+    padding: 8px 9px;
+  }
+  nav {
+    gap: 12px;
+    font-size: 12px;
+  }
+  .sky {
+    top: 20%;
+    font-size: 12vw;
+  }
+  .window {
+    width: 90%;
+  }
+  .label {
+    top: 6%;
+  }
+}
+
+@media (max-width: 550px) {
+  #hint {
+    min-height: 3.3em;
+    margin-block: 12px 2px;
+    text-wrap: balance;
+  }
+  .actions button {
+    padding-inline: clamp(4px, 1.8vw, 9px);
+  }
+}

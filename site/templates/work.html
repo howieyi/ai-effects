@@ -169,15 +169,14 @@
       <nav aria-label="作品操作">
         <a
           href="{{repo}}"
-          target="_blank"
-          rel="noopener"
-          aria-label="GitHub 源码"
-          title="GitHub 源码"
+          {{sourceAttr}}
+          aria-label="{{sourceLabel}}"
+          title="{{sourceLabel}}"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" />
           </svg>
-          <span>GitHub</span>
+          <span>{{sourceLabel}}</span>
         </a>
         <a
           href="{{demo}}"

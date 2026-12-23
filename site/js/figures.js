@@ -12,6 +12,55 @@ const dot = (x, y, r, color = hot) =>
 const rad = Math.PI / 180;
 
 const lessons = {
+  "patch-cat": {
+    title: "跳得高，就一定抓得到吗？",
+    label: "上方净空",
+    range: [0, 90, 1, 35],
+    unit: " 点",
+    extra: { label: "指针向右偏移", range: [0, 110, 1, 60], unit: " 点" },
+    hint: "同高起落，水平距离 240 点。橙点慢放腾空过程，蓝色短线标出每四分之一段时间的位置。虚线是预留窗口空间后的高度上限。",
+    source:
+      "https://openstax.org/books/university-physics-volume-1/pages/4-3-projectile-motion",
+    draw(room, offset) {
+      // Equal-height special case of Leap.sample(). Screen y increases downwards here.
+      const height = Math.min(room, 58, 240 * 0.23);
+      const duration = Math.max(0.2, 2 * Math.sqrt((2 * height) / 2550));
+      const y = (f) => 180 - 1.5 * 4 * height * f * (1 - f);
+      const guide = 180 - 1.5 * room;
+      const pointer = 398 + 1.5 * offset;
+      const color = offset < 74 ? "#79e9c2" : hot;
+      const quarters = [0.25, 0.5, 0.75]
+        .map((f) => line(38 + 360 * f, y(f) - 7, 38 + 360 * f, y(f) + 7, ice))
+        .join("");
+      return [
+        `腾空 ${duration.toFixed(2)} 秒`,
+        `
+        ${text(145, 29, "额外跳高 " + height.toFixed(1) + " 点", hot)}
+        ${line(18, guide, 580, guide, ice, "7 6")}
+        ${line(24, 180, 576, 180, "#56768c")}
+        <path d="M38 180 Q218 ${180 - 3 * height} 398 180" fill="none" stroke="${hot}" stroke-width="3"/>
+        ${quarters}
+        ${dot(38, 180, 5, ice)}${dot(398, 180, 6, ice)}
+        <g data-marker transform="translate(218 ${y(0.5)})">${dot(0, 0, 10)}${dot(0, 0, 4, pale)}</g>
+        ${line(398, 194, 509, 194, "#79e9c2", "4 3")}
+        ${line(509, 181, 509, 206, hot)}
+        <path transform="translate(${pointer} 180)" fill="${color}" stroke="#06131f" stroke-width="2" d="M0 0L2 32L10 24L19 37L25 33L16 20L27 18Z"/>
+        ${text(63, 222, "起点")}
+        ${text(338, 222, "落点", ice)}
+        ${text(498, 246, "74 点边界", hot)}
+        ${text(300, 281, offset < 74 ? "抓到了 · 距离小于 74 点" : "扑空了 · 距离达到或超过 74 点", color)}
+        `,
+        // Equal time steps preserve constant horizontal speed.
+        (marker) =>
+          marker.animate(
+            Array.from({ length: 61 }, (_, i) => ({
+              transform: `translate(${38 + i * 6}px,${y(i / 60)}px)`,
+            })),
+            { duration: duration * 6000, iterations: Infinity },
+          ),
+      ];
+    },
+  },
   drinks: {
     title: "光进水后转了多少？",
     label: "入射角",
@@ -176,12 +225,67 @@ for (const box of document.querySelectorAll("[data-figure]")) {
     <input aria-label="${lesson.label}" type="range" min="${min}" max="${max}" step="${step}" value="${start}"></label>
     <div class="fig-hint">${lesson.hint} <a href="${lesson.source}" target="_blank" rel="noopener">原理参考 ↗</a></div>`;
   const input = box.querySelector("input");
+  let extra, extraValue, motion;
+  if (lesson.extra) {
+    const {
+      label,
+      range: [low, high, increment, initial],
+    } = lesson.extra;
+    const control = document.createElement("label");
+    control.innerHTML = `<span>${label} <output></output></span>
+      <input aria-label="${label}" type="range" min="${low}" max="${high}" step="${increment}" value="${initial}">`;
+    box.querySelector(".fig-hint").before(control);
+    extra = control.querySelector("input");
+    extraValue = control.querySelector("output");
+    extra.addEventListener("input", render);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.style.cssText =
+      "padding:6px 12px;color:#9adfff;background:#142e49;border-radius:6px";
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const setPlaying = (playing) => {
+      box.dataset.playing = playing ? "yes" : "no";
+      toggle.textContent = playing ? "暂停慢放" : "播放慢放";
+    };
+    setPlaying(!preference.matches);
+    preference.onchange = () => {
+      setPlaying(!preference.matches);
+      render();
+    };
+    toggle.onclick = () => {
+      if (box.dataset.playing === "yes") {
+        motion?.pause();
+        setPlaying(false);
+      } else {
+        setPlaying(true);
+        if (motion) motion.play();
+        else render();
+      }
+    };
+    box.querySelector(".fig-title small").replaceWith(toggle);
+  }
   function render() {
-    const [result, image] = lesson.draw(input.valueAsNumber);
+    const [result, image, animate] = lesson.draw(
+      input.valueAsNumber,
+      extra?.valueAsNumber,
+    );
+    if (extra) {
+      extraValue.textContent = extra.value + lesson.extra.unit;
+      extra.setAttribute(
+        "aria-valuetext",
+        extraValue.textContent +
+          (extra.valueAsNumber < 74 ? "，抓到了" : "，扑空了"),
+      );
+    }
     const value = input.value + lesson.unit;
     box.querySelector("output").textContent = value;
     box.querySelector("strong").textContent = result;
+    motion?.cancel();
     box.querySelector("svg").innerHTML = image;
+    motion =
+      animate && box.dataset.playing === "yes"
+        ? animate(box.querySelector("[data-marker]"))
+        : null;
     input.setAttribute("aria-valuetext", value + "，" + result);
   }
   input.addEventListener("input", render);

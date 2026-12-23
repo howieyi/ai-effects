@@ -1,6 +1,6 @@
 # AI Effects
 
-用 TypeScript 实现的五个交互特效示例。每个示例是一个独立的 pnpm workspace 包，可以单独启动，也共用同一套类型检查和构建流程。仓库里的 `site/` 是把这些作品和原创内容组织起来的个人站。
+这里收录了五个 TypeScript 网页交互作品和一个 Swift 桌面应用。每个作品都有独立的 pnpm workspace 包，可以单独启动。`site/` 是把这些作品和原创内容组织起来的个人站。
 
 | 示例 | 目录 | 端口 | 技术栈 | 玩法 |
 | --- | --- | --- | --- | --- |
@@ -9,6 +9,7 @@
 | [汽水铺](apps/drinks/README.md) | `apps/drinks` | 5175 | React + three.js | 抓罐体、摇动、选口味，实时水面折射 |
 | [陆家嘴天际线](apps/pearl/README.md) | `apps/pearl` | 5176 | React + three.js | 环绕四座地标、第一人称漫游、自动观光 |
 | [AirDraw 空中画板](apps/airdraw/README.md) | `apps/airdraw` | 5177 | 原生 TS + MediaPipe | 摄像头跟踪指尖绘制，比六拍照 |
+| [补丁猫 Patch Cat](apps/patch-cat/README.md) | `apps/patch-cat` | 桌面版无端口，分镜用 5178 | Swift + AppKit，HTML + SVG 分镜 | 摸摸三花猫，带它沿 Dock 散步，看它跳上窗沿打盹 |
 
 每个示例的 README 记录了它的玩法、实现要点和验证方法。
 
@@ -26,7 +27,15 @@ pnpm dev:pearl   # 陆家嘴    http://localhost:5176
 pnpm dev:airdraw # 空中画板  http://localhost:5177
 ```
 
-每个命令也可以单独运行，例如 `pnpm --filter @swayline/koma dev`。端口写死在各自的 `vite.config` 里，互相不冲突，可以同时开多个终端。
+各网页使用不同端口，可以同时开多个终端。
+
+### 补丁猫
+
+要让补丁趴在其他应用的窗口上，请在装有 Swift 命令行工具的 macOS 上运行 `pnpm dev:cat`。它会编译并打开 `apps/patch-cat/dist/PatchCat.app`。从菜单栏的爪印可以暂停活动或退出。补丁叼住的是绘制的玩具箭头，系统指针仍能正常使用。
+
+构建并启动下方的个人站后，可以在[站内试玩补丁猫](http://127.0.0.1:8315/works/patch-cat/)。点击空白处让它起跳，落地前移开指针，试试能不能让它扑空。网页仅在页面内模拟动作。
+
+只想看最早的故事设计，可以运行 `pnpm --filter @swayline/patch-cat dev:boards`，打开 <http://localhost:5178>，点选四格分镜或按左右方向键切换。分镜中的保存按钮只用于演示。更多操作见[补丁猫指南](apps/patch-cat/README.md)，跳跃轨迹的计算见[科学案例](site/knowledge/patch-cat.md)。
 
 ## 个人站
 
@@ -50,6 +59,7 @@ apps/
   drinks/     汽水铺
   pearl/      陆家嘴天际线
   airdraw/    AirDraw 空中画板
+  patch-cat/  补丁猫，mac/ 中是原生桌面应用，index.html 是概念分镜
 packages/
   swayline-core/   摆锤运动与几何计算，无框架依赖
   swayline-react/  SwaylineStage 与摆锤挂件组件
@@ -64,13 +74,18 @@ site/              个人站源码与构建脚本，产物在 site/dist
 在仓库根目录：
 
 ```sh
-pnpm build       # 按依赖顺序构建全部包和应用
-pnpm typecheck   # 类型检查
+pnpm build       # 构建共享包和网页，补丁猫只构建分镜到 dist/web
+pnpm typecheck   # 检查提供 typecheck 脚本的包
 pnpm test        # 跑所有带测试的应用（AirDraw、陆家嘴）
 pnpm clean       # 清理 dist 和缓存
 ```
 
-测试目前只有两个应用提供：AirDraw 用 Vitest 覆盖手势判定和画板逻辑，陆家嘴用 Node 脚本检查漫游碰撞和自动观光路线。其余应用靠类型检查和构建保证一致性。
+AirDraw 用 Vitest 覆盖手势判定和画板逻辑，陆家嘴用 Node 脚本检查漫游碰撞和自动观光路线。补丁猫的原生构建与自检单独在 macOS 上执行。先从爪印菜单退出旧版本，再运行以下命令。
+
+```sh
+pnpm --filter @swayline/patch-cat build:mac
+apps/patch-cat/dist/PatchCat.app/Contents/MacOS/PatchCat --check
+```
 
 ## 许可与素材
 
@@ -79,5 +94,6 @@ pnpm clean       # 清理 dist 和缓存
 - KOMA 的六个 VRoid 示例模型各自的 VRM 元数据标注为 CC0，字体为 OFL。
 - 陆家嘴的城区数据来自 [OpenStreetMap](https://www.openstreetmap.org/copyright)，按 ODbL 使用。
 - AirDraw 内置 [MediaPipe Hand Landmarker](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task) 模型。
+- 补丁猫使用 skymary 的 [Cat 录音包](https://freesound.org/people/skymary/packs/23183/)，采用 CC0 1.0。剪辑和来源见[补丁猫声音说明](apps/patch-cat/README.md#补丁的声音)。
 
 汽水铺、陆家嘴和 KOMA 中的品牌、城市、价格和文案都是演示占位内容，未经任何一方背书。

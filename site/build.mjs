@@ -2,6 +2,7 @@
 // 用法：node build.mjs
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { buildPatchCat } from "./patch-cat.mjs";
 import { buildPreview } from "./previews.mjs";
 import { buildHub, nav } from "./hub.mjs";
 import knowledge from "./knowledge.config.mjs";
@@ -37,7 +38,7 @@ function card(work, index) {
       <a class="enter" href="works/${esc(work.slug)}/">进入体验 ${ARROW}</a>
     </div>
     <template>
-      <div class="preview" data-demo="${esc(work.demo)}">
+      <div class="preview" data-demo="${esc(work.downloadSource ? source : work.demo)}">
         <img src="${esc(work.cover)}" alt="${esc(work.title)} 截图">
         <button>实时预览</button>
       </div>
@@ -51,8 +52,8 @@ function card(work, index) {
         <nav>
           <a href="works/${esc(work.slug)}/">进入体验 ${ARROW}</a>
           ${article ? `<a href="knowledge/${article.slug}/">科学原理 ${ARROW}</a>` : ""}
-          <a href="${esc(work.repo)}" target="_blank" rel="noopener">源码 ${ARROW}</a>
-          <a href="${esc(work.readme)}" target="_blank" rel="noopener">README ${ARROW}</a>
+          <a href="${esc(work.repo)}" ${work.downloadSource ? "download" : 'target="_blank" rel="noopener"'}>${work.downloadSource ? "下载源码 ↓" : "源码 " + ARROW}</a>
+          <a href="${esc(work.readme)}" target="_blank" rel="noopener">${work.downloadSource ? "Mac 运行指南" : "README"} ${ARROW}</a>
         </nav>
       </div>
     </template>
@@ -94,14 +95,22 @@ await writeFile(`${DIST}gallery.html`, indexHtml);
 // 作品页：全屏 iframe 外壳
 const workTpl = await readFile(`${ROOT}templates/work.html`, "utf8");
 for (const work of works) {
-  if (work.app) await buildPreview(work, ROOT, DIST);
+  if (work.app === "patch-cat") await buildPatchCat(ROOT, DIST);
+  else if (work.app) await buildPreview(work, ROOT, DIST);
+  const fromWork = (path) =>
+    /^https?:\/\//.test(path) ? path : "../../" + path;
   const dir = `${DIST}works/${work.slug}/`;
   await mkdir(dir, { recursive: true });
   const html = workTpl
     .replaceAll("{{title}}", esc(work.title))
     .replaceAll("{{slug}}", esc(work.slug))
-    .replaceAll("{{demo}}", esc(work.demo))
-    .replaceAll("{{repo}}", esc(work.repo));
+    .replaceAll("{{demo}}", esc(fromWork(work.demo)))
+    .replaceAll("{{sourceLabel}}", work.downloadSource ? "下载源码" : "GitHub")
+    .replaceAll(
+      "{{sourceAttr}}",
+      work.downloadSource ? "download" : 'target="_blank" rel="noopener"',
+    )
+    .replaceAll("{{repo}}", esc(fromWork(work.repo)));
   await writeFile(`${dir}index.html`, html);
 }
 

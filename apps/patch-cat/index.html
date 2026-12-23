@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>补丁偷走了鼠标 · 互动分镜</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#292439;--paper:#fffaf0;--lilac:#c6c0fa;--orange:#ff9752;--pink:#ff989e;--mint:#bbecd2;margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 'PingFang SC',sans-serif}
+main{max-width:1210px;margin:0 auto;padding:4vh 5vw}
+header,footer,nav{display:flex;justify-content:space-between;align-items:center}
+header{border-bottom:2px solid;padding-bottom:14px}
+b,small,footer{font: bold 13px/1.4 Menlo,monospace;letter-spacing:.05em}
+header b{font-size:20px;letter-spacing:-1px}
+article{display:grid;grid-template-columns:1.65fr 1fr;gap:5%;align-items:center;margin:6vh 0}
+figure{margin:0;border:3px solid;border-radius:20px;overflow:hidden;box-shadow:5px 6px var(--ink);background:var(--lilac);background-image:radial-gradient(#29243924 1px,transparent 1px);background-size:16px 16px}
+svg{display:block;width:100%}
+h1{font-size:clamp(30px,3.2vw,46px);line-height:1.21;letter-spacing:-.04em;margin:18px 0 24px}
+mark{background:linear-gradient(transparent 60%,var(--mint) 60%);color:inherit}
+p{min-height:5em;margin:8px 0 20px}
+h2{font-size:19px;margin:0}
+button{flex:1;background:transparent;border:0;border-bottom:3px solid var(--lilac);color:inherit;padding:12px 0;cursor:pointer;font:bold 15px sans-serif}
+button[aria-pressed=true]{border-color:var(--ink);background:var(--orange);border-radius:10px 10px 0 0}
+button:hover{background:var(--mint)}
+footer{border-top:2px solid;padding-top:16px;font-size:12px}
+.caught,.pet,.free,.watch{display:none}
+[data-frame="0"] .watch,[data-frame="1"] .caught,[data-frame="2"] .pet,[data-frame="3"] .free{display:inline}
+[data-frame="0"] #head{transform:translate(-22px,18px) rotate(-9deg)}
+[data-frame="1"] #head{transform:rotate(6deg)}
+[data-frame="2"] #head{transform:translateY(-12px) rotate(-6deg)}
+#head{transform-origin:280px 233px}
+[data-frame="2"] #eyes,[data-frame="3"] #eyes{display:none}
+[data-frame="0"] #pupils{transform:translate(-7px,7px)}
+@media(max-width:760px){main{max-width:510px;padding:18px 6vw}article{display:block;margin:22px 0}section{margin-top:24px}h1{margin:8px 0 16px;font-size:26px}h1 br{display:none}p{min-height:0;font-size:15px}footer{font-size:10px}small{font-size:11px}}
+</style>
+<main>
+<header><b>PATCH CAT ✳</b><small>碳基补丁 / 角色与交互提案</small></header>
+<article>
+<figure data-frame="1">
+<svg viewBox="0 0 560 470" role="img" aria-label="三花猫补丁趴在模拟窗口上，嘴边叼着箭头">
+<defs>
+<path id="arrow" d="M0 0 4 59 18 46 29 67 41 61 30 40 50 38Z" fill="var(--ink)" stroke="var(--paper)" stroke-width="4"/>
+<path id="face" d="M165 217 Q154 111 171 106 Q185 100 239 151 Q277 141 322 151 Q379 99 394 108 Q407 118 397 216 C433 305 364 322 281 322 C198 322 124 302 165 217Z"/>
+<clipPath id="mask"><use href="#face"/></clipPath>
+</defs>
+<g stroke="var(--ink)" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" fill="var(--paper)">
+<path d="M0 0H560V38H0" stroke-width="3"/>
+<g fill="var(--ink)" stroke="none" font-family="monospace" font-size="15" font-weight="bold"><text x="20" y="25">✦  Patch OS</text><text x="489" y="25">17:59</text></g>
+<path d="M344 285C516 322 450 190 490 166" stroke-width="45" fill="none"/>
+<path d="M344 285C516 322 450 190 490 166" stroke="var(--orange)" stroke-width="35" fill="none"/>
+<path d="M468 253L471 234" stroke-width="35"/>
+<path d="M481 180L490 166" stroke="var(--paper)" stroke-width="34"/>
+<path d="M75 470V315Q75 295 95 295H465Q485 295 485 315V470"/>
+<path d="M75 355H485" stroke-width="3"/>
+<circle cx="101" cy="326" r="7" fill="var(--pink)" stroke-width="3"/><circle cx="124" cy="326" r="7" fill="var(--mint)" stroke-width="3"/>
+<path d="M109 394H267M109 411H227M109 428H249" stroke="var(--lilac)" stroke-width="8"/>
+<rect x="347" y="384" width="105" height="49" rx="12" fill="var(--mint)" stroke-width="3"/>
+<text id="save" x="399" y="416" fill="var(--ink)" stroke="none" font-size="21" font-weight="bold" text-anchor="middle">保存</text>
+<path d="M139 302C132 207 418 171 425 301" fill="var(--orange)"/>
+<g id="head">
+<use href="#face"/>
+<g clip-path="url(#mask)" stroke="none">
+<path d="M145 102H283C263 166 252 219 143 236Z" fill="var(--orange)"/>
+<path d="M277 117H417V235Q323 245 277 117" fill="var(--ink)"/>
+<path d="M177 183L179 130 218 165ZM351 164L382 131 384 185Z" fill="var(--pink)"/>
+</g>
+<use href="#face" fill="none"/>
+<g id="eyes">
+<circle cx="222" cy="235" r="27"/><circle cx="340" cy="235" r="27"/>
+<g id="pupils" fill="var(--ink)" stroke="none"><circle cx="224" cy="239" r="17"/><circle cx="338" cy="239" r="17"/><g fill="var(--paper)"><circle cx="219" cy="232" r="5"/><circle cx="333" cy="232" r="5"/></g></g>
+</g>
+<path class="pet free" d="M200 240Q222 215 244 240M318 240Q340 215 362 240" fill="none"/>
+<path d="M179 255L129 247M180 268L125 276M383 255L430 245M384 269L435 274" stroke-width="3"/>
+<path d="M273 260H289L281 267Z" fill="var(--pink)" stroke-width="3"/>
+<use class="caught pet" href="#arrow" transform="translate(281 280) rotate(-24)"/>
+<path d="M281 268Q277 293 259 277M281 268Q286 293 303 277" fill="none" stroke-width="4"/>
+</g>
+<path d="M149 282C111 308 152 351 188 330Q211 316 201 295M359 295C341 336 417 358 422 309Q422 293 410 285"/>
+<path d="M159 316L157 330M177 319L176 332M379 318L378 331M398 317L399 332" stroke-width="3"/>
+<use class="watch" href="#arrow" transform="translate(120 357) rotate(18)"/>
+<use class="free" href="#arrow" transform="translate(421 405) scale(.72)"/>
+<path class="caught watch" d="M96 139L69 119M91 160L57 156M111 120L97 90"/>
+<circle class="caught" cx="378" cy="394" r="8" fill="var(--orange)" stroke-width="3"/>
+<g class="pet free" fill="var(--pink)" stroke-width="3"><path d="M287 115C252 99 264 76 282 89C299 65 322 90 287 115Z"/><path d="M118 202C87 192 95 171 111 182C121 163 144 177 118 202Z"/></g>
+<circle class="pet" cx="277" cy="155" r="10" fill="var(--orange)" stroke-width="3"/>
+</g></svg>
+</figure>
+<section>
+<small id="count"></small>
+<h1>我家猫把<br><mark>鼠标叼走了。</mark></h1>
+<div aria-live="polite"><h2></h2><p></p></div>
+<nav aria-label="切换概念分镜"><button>盯梢</button><button>得手</button><button>摸头</button><button>松口</button></nav>
+</section>
+</article>
+<footer><span>PATCH / 三花 · 惯用右爪</span><span>概念分镜 · 点选场景或按 ← →</span></footer>
+</main>
+<script>
+const frames=[
+ ['尾巴敲两下，准备出手','我刚把鼠标挪过去，它的眼睛就跟过来了。趁它还没扑，赶紧移开，看看它扑空之后怎么装没事。','补丁歪头盯着箭头'],
+ ['等等，鼠标怎么没了？','白爪一按，箭头就到了它嘴里。挪动鼠标，只剩一个小橘点。它还装作什么都没发生。','补丁叼住箭头'],
+ ['摸两下，谈谈条件','把小橘点移到两耳之间，轻轻来回蹭。它眯起眼睛，脑袋也跟着往手心里拱。','补丁被摸头时眯眼'],
+ ['好了，这下能下班了吧','它一松口，箭头就回到了手边。终于点完保存。等等……它的尾巴怎么又在敲了？','补丁松口，箭头回到保存按钮']
+]
+let current
+const buttons=document.querySelectorAll('button')
+function show(i){
+ current=(i+4)%4
+ const [title,copy,alt]=frames[current]
+ document.querySelector('figure').dataset.frame=current
+ document.querySelector('svg').setAttribute('aria-label',alt)
+ document.querySelector('#count').textContent='分镜 0'+(current+1)+' / 04'
+ document.querySelector('h2').textContent=title
+ document.querySelector('p').textContent=copy
+ document.querySelector('#save').textContent=current===3?'已保存':'保存'
+ buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===current))
+}
+buttons.forEach((b,n)=>b.onclick=()=>show(n))
+document.onkeydown=e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+ show(current+(e.key==='ArrowRight'?1:-1))
+ buttons[current].focus()
+ }
+}
+show(1)
+</script>
+</html>

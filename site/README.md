@@ -9,9 +9,22 @@ python3 -m http.server 8315 --bind 127.0.0.1 --directory site/dist
 
 部署时发布完整的 `site/dist`，包括 `live` 下的模型和脚本。构建会重建此目录。
 
+## 补丁猫的两个入口
+
+启动本站后，在[作品展厅](http://127.0.0.1:8315/gallery.html#work-patch-cat)选择补丁猫，进入[作品页](http://127.0.0.1:8315/works/patch-cat/)。网页体验可以摸头、拖动、散步、打盹和扑箭头，也可切换到早期四格分镜。要让猫在桌面上散步、追逐指针或跳到其他应用的窗沿，请按页面上的 macOS 说明下载源码包，在本机编译。仓库用户也可以直接运行 `pnpm dev:cat`，详见[桌面版指南](../apps/patch-cat/README.md)。
+
+作品和[科学案例](knowledge/patch-cat.md)共用短路径 `patch-cat`。维护时可以打开[案例页](http://127.0.0.1:8315/knowledge/patch-cat/)，核对跳跃图解和返回展厅的链接。网页分镜源文件为 [index.html](../apps/patch-cat/index.html)，桌面版使用 [Leap.swift](../apps/patch-cat/mac/Leap.swift) 计算起跳和落地轨迹。
+
+网页适配在 `site/patch-cat/`。构建脚本 `patch-cat.mjs` 生成 `live/patch-cat/` 与 `patch-cat.zip`，只打包项目源码、说明、素材和许可，不分发临时签名的应用。动作图集由原生绘制函数离线导出，普通站点构建不依赖 macOS。当原生造型变化后，可在 Mac 上从仓库根目录重新生成。
+
+```sh
+swiftc -swift-version 5 apps/patch-cat/mac/{CatArt,ProfileHead,Walk}.swift site/patch-cat/main.swift -o /tmp/patch-export
+/tmp/patch-export site/patch-cat/poses.png
+```
+
 ## 添加作品
 
-在 `works.config.mjs` 复制一条记录，使用唯一的英文短路径作为 slug。第一条是默认展品。poster 是横版封面，cover 是详情截图，tint 控制背景线条与光晕。demo 指向可独立打开的线上体验地址。
+在 `works.config.mjs` 复制一条记录，使用唯一的英文短路径作为 slug。第一条是默认展品。poster 是横版封面，cover 是详情截图，tint 控制背景线条与光晕。独立部署的网页作品通过 demo 指向线上体验地址。桌面作品可参考补丁猫，另提供站内网页演示和原生运行说明。
 
 - 站内演示可设置 app，对应仓库的 apps 子目录。构建器用应用自己的 Vite 生成独立预览包，默认采用相对资源路径。若应用依赖专用构建配置或绝对路径，请检查 previews.mjs 的适配。
 - query 可设置初始场景。需要自动操作时，在 js/choreography.js 增加对应逻辑。只在 css/live.css 调整演示构图，保留完整应用的控制界面。

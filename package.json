@@ -9,6 +9,7 @@
     "dev:drinks": "pnpm --filter @swayline/drinks dev",
     "dev:airdraw": "pnpm --filter @swayline/airdraw dev",
     "dev:pearl": "pnpm --filter @swayline/pearl dev",
+    "dev:cat": "pnpm --filter @swayline/patch-cat dev",
     "build": "pnpm -r --workspace-concurrency=1 build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",

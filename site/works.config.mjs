@@ -1,6 +1,30 @@
 // 作品清单：新增作品只需在这里加一条，然后运行 node build.mjs
-// demo 指向该作品独立部署的地址；作品页与卡片预览都从这里读取。
+// demo 可以是独立部署地址或相对于主站根目录的网页体验路径。
 export default [
+  {
+    slug: "patch-cat",
+    app: "patch-cat",
+    query: "?preview",
+    tint: "#b5a5ff",
+    title: "补丁猫",
+    en: "Patch Cat · macOS 桌宠",
+    summary:
+      "一只会在窗沿打盹的三花猫。点一下摸头，拖起来看它蹬腿，再让它跳起来叼住玩具箭头。",
+    points: [
+      "Mac 桌面版用 Swift 和 AppKit 绘制，能沿 Dock 散步，跟着前台窗口换地方睡觉。",
+      "四只脚按行进距离交替落地，跳跃高度受屏幕上沿限制，落地后再核对指针位置。",
+      "网页体验使用原生绘图代码导出的动作帧，只在页面内互动，不读取桌面或操作系统指针。",
+    ],
+    tags: ["Swift", "AppKit", "四足步态", "抛物线"],
+    poster: "img/gallery-patch-cat.jpg",
+    cover: "img/gallery-patch-cat.jpg",
+    demo: "live/patch-cat/",
+    repo: "patch-cat.zip",
+    readme: "live/patch-cat/#mac",
+    downloadSource: true,
+    path: "apps/patch-cat",
+    needs: "网页版支持鼠标和触屏。原生版需要在 macOS 上从源码编译。",
+  },
   {
     slug: "drinks",
     app: "drinks",

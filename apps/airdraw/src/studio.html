@@ -1,0 +1,66 @@
+<section id="studio" hidden aria-label="手势相机">
+  <div class="studio-bar">
+    <button id="backDraw"><i data-lucide="arrow-left"></i>返回画板</button>
+    <div class="studio-brand"><i data-lucide="aperture"></i> AirDraw <span>手势相机</span></div>
+    <button id="album"><i data-lucide="images"></i>照片墙 <b id="total">0</b></button>
+  </div>
+  <div class="finder">
+    <video id="live" playsinline muted hidden></video>
+    <div class="angle tl"></div>
+    <div class="angle tr"></div>
+    <div class="angle bl"></div>
+    <div class="angle br"></div>
+    <div class="studio-intro">
+      <img src="/shaka.svg" alt="伸出拇指和小指，收起中间三指" />
+      <h2>摆个手势，拍一张</h2>
+      <div id="poseGuide" role="group" aria-label="点击查看手势示范"></div>
+      <p id="poseHint" aria-live="polite">任选一种手势，保持半秒自动拍照</p>
+      <button id="startPhoto"><i data-lucide="camera"></i><span>开启相机</span></button>
+      <p id="localNote"></p>
+    </div>
+    <div id="meter" hidden><span aria-hidden="true"></span><b id="cue" role="status"></b></div>
+    <button id="power" hidden><i data-lucide="power"></i>关闭相机</button>
+    <div id="shootControls" hidden>
+      <div id="looks" aria-label="照片滤镜" role="group">
+        <button aria-pressed="true">原色</button><button>暖胶片</button><button>冷调</button
+        ><button>黑白</button>
+      </div>
+      <button id="snap" aria-label="拍照" title="拍照（空格）"></button>
+    </div>
+    <div id="exposure"></div>
+  </div>
+  <div class="roll">
+    <div class="roll-title"><i data-lucide="film"></i>最近拍摄</div>
+    <div id="filmstrip"></div>
+    <div id="emptyRoll">拍下的照片会出现在这里</div>
+    <button id="browse" title="浏览全部" aria-label="浏览全部">
+      <i data-lucide="arrow-up-right"></i>
+    </button>
+  </div>
+  <div id="photoNotice" role="status" hidden>
+    <span></span><button id="undoDelete" hidden>撤销</button>
+  </div>
+  <dialog id="wall" aria-label="照片墙">
+    <div class="wall-top">
+      <button id="wallBack"><i data-lucide="arrow-left"></i>返回相机</button>
+      <h2>照片墙</h2>
+      <button id="layout"><i data-lucide="layout-grid"></i><span>平铺</span></button>
+    </div>
+    <div id="shelf"></div>
+    <div id="noPhotos" hidden>
+      <i data-lucide="images"></i>
+      <h3>还没有照片</h3>
+      <button id="firstPhoto">去拍一张</button>
+    </div>
+    <div id="wallControls">
+      <button id="prevPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <b id="counter"></b>
+      <button id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+      <button id="downloadPhoto"><i data-lucide="download"></i>下载</button>
+      <button id="deletePhoto" aria-label="删除照片" title="删除照片">
+        <i data-lucide="trash-2"></i>
+      </button>
+    </div>
+    <div id="wallNote"></div>
+  </dialog>
+</section>

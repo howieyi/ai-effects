@@ -41,7 +41,15 @@ export class MeshBuilder {
   ): void {
     e1.subVectors(p1, p0);
     e2.subVectors(p3, p0);
-    n.crossVectors(e1, e2).normalize();
+    n.crossVectors(e1, e2);
+    // Tapered quads can terminate in a point. Use the surviving triangle for lighting.
+    if (n.lengthSq() === 0) {
+      e1.subVectors(p2, p1);
+      e2.subVectors(p3, p1);
+      n.crossVectors(e1, e2);
+      if (n.lengthSq() === 0) return;
+    }
+    n.normalize();
     const i0 = this.vertex(p0, n, uv0[0], uv0[1], color);
     const i1 = this.vertex(p1, n, uv1[0], uv1[1], color);
     const i2 = this.vertex(p2, n, uv2[0], uv2[1], color);

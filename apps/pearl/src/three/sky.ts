@@ -5,6 +5,8 @@ import { createDotTexture } from "./textures";
 interface Preset {
   top: string;
   horizon: string;
+  /** 背向太阳一侧的地平线颜色（黄昏时是蓝紫色的「维纳斯带」） */
+  away: string;
   bottom: string;
   sunDir: [number, number, number];
   sunColor: string;
@@ -28,62 +30,65 @@ interface Preset {
 /** 白天 / 黄昏 / 夜晚 */
 const PRESETS: readonly [Preset, Preset, Preset] = [
   {
-    top: "#3f7fd6",
-    horizon: "#bcd9f2",
-    bottom: "#9fb4c4",
+    top: "#3f7bc9",
+    horizon: "#c3d6e6",
+    away: "#c3d6e6",
+    bottom: "#a9b9c4",
     sunDir: [0.45, 0.75, 0.35],
-    sunColor: "#fff4e0",
-    sunIntensity: 2.7,
+    sunColor: "#fff2de",
+    sunIntensity: 2.8,
     disc: "#fff6dc",
     glow: 0.6,
-    hemiSky: "#cfe4ff",
-    hemiGround: "#8a8f86",
-    hemiIntensity: 0.85,
-    fog: "#b5cee6",
-    fogDensity: 0.00011,
-    exposure: 1.0,
-    bloom: 0.16,
-    bloomThreshold: 1.1,
+    hemiSky: "#cfe2f7",
+    hemiGround: "#9c988e",
+    hemiIntensity: 0.3,
+    fog: "#c1d2df",
+    fogDensity: 0.00012,
+    exposure: 0.92,
+    bloom: 0.14,
+    bloomThreshold: 1.15,
     night: 0,
     stars: 0,
   },
   {
-    top: "#2b3f7a",
-    horizon: "#ff9d5c",
-    bottom: "#6a5a6e",
-    sunDir: [-0.86, 0.13, 0.28],
+    top: "#2f4a8c",
+    horizon: "#e9a882",
+    away: "#8f93b8",
+    bottom: "#6f6074",
+    sunDir: [-0.86, 0.12, 0.28],
     sunColor: "#ffb070",
     sunIntensity: 1.9,
     disc: "#ffb36b",
     glow: 1.6,
-    hemiSky: "#8f8fc0",
-    hemiGround: "#5b4a45",
-    hemiIntensity: 0.6,
-    fog: "#c98f7a",
-    fogDensity: 0.00013,
-    exposure: 1.05,
-    bloom: 0.45,
-    bloomThreshold: 0.9,
+    hemiSky: "#a3abd6",
+    hemiGround: "#66574f",
+    hemiIntensity: 0.32,
+    fog: "#b3a2a8",
+    fogDensity: 0.0001,
+    exposure: 1.0,
+    bloom: 0.4,
+    bloomThreshold: 0.95,
     night: 0.55,
     stars: 0.15,
   },
   {
     top: "#050a1c",
-    horizon: "#1b2444",
-    bottom: "#0b0f1e",
+    horizon: "#1d2236",
+    away: "#1d2236",
+    bottom: "#0c0f1c",
     sunDir: [0.4, 0.6, -0.5],
     sunColor: "#9fb6ff",
-    sunIntensity: 0.25,
+    sunIntensity: 0.28,
     disc: "#cfd8ff",
     glow: 0.25,
-    hemiSky: "#27345e",
-    hemiGround: "#0c0e16",
-    hemiIntensity: 0.35,
-    fog: "#141b33",
+    hemiSky: "#2c385f",
+    hemiGround: "#15141a",
+    hemiIntensity: 0.25,
+    fog: "#181d2f",
     fogDensity: 0.00012,
     exposure: 1.15,
-    bloom: 0.85,
-    bloomThreshold: 0.75,
+    bloom: 0.8,
+    bloomThreshold: 0.8,
     night: 1,
     stars: 1,
   },
@@ -92,6 +97,7 @@ const PRESETS: readonly [Preset, Preset, Preset] = [
 export interface EnvState {
   top: THREE.Color;
   horizon: THREE.Color;
+  away: THREE.Color;
   bottom: THREE.Color;
   sunDir: THREE.Vector3;
   sunColor: THREE.Color;
@@ -114,6 +120,7 @@ function fromPreset(p: Preset): EnvState {
   return {
     top: new THREE.Color(p.top),
     horizon: new THREE.Color(p.horizon),
+    away: new THREE.Color(p.away),
     bottom: new THREE.Color(p.bottom),
     sunDir: new THREE.Vector3(...p.sunDir).normalize(),
     sunColor: new THREE.Color(p.sunColor),
@@ -144,6 +151,7 @@ export function blendEnv(out: EnvState, t: number): EnvState {
   const b = STATES[i + 1]!;
   out.top.lerpColors(a.top, b.top, k);
   out.horizon.lerpColors(a.horizon, b.horizon, k);
+  out.away.lerpColors(a.away, b.away, k);
   out.bottom.lerpColors(a.bottom, b.bottom, k);
   out.sunDir.lerpVectors(a.sunDir, b.sunDir, k).normalize();
   out.sunColor.lerpColors(a.sunColor, b.sunColor, k);
@@ -178,19 +186,42 @@ void main() {
 const FRAG = /* glsl */ `
 uniform vec3 uTop;
 uniform vec3 uHorizon;
+uniform vec3 uAway;
 uniform vec3 uBottom;
 uniform vec3 uSunDir;
 uniform vec3 uDisc;
 uniform float uGlow;
 varying vec3 vDir;
+float noise2D(vec2 p) {
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.0-2.0*f);
+  vec4 n=dot(i,vec2(1.0,157.0))+vec4(0.0,1.0,157.0,158.0);
+  vec4 v=fract(sin(n)*43758.5453);
+  return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+}
 void main() {
   vec3 d = normalize(vDir);
-  vec3 col = mix(uHorizon, uTop, pow(clamp(d.y, 0.0, 1.0), 0.5));
+  // 晚霞只出现在太阳一侧，背光一侧是冷色的地平线
+  float toward = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5)) * 0.5 + 0.5;
+  vec3 hor = mix(uAway, uHorizon, smoothstep(0.2, 0.85, toward));
+  vec3 col = mix(hor, uTop, pow(clamp(d.y, 0.0, 1.0), 0.5));
   col = mix(uBottom, col, smoothstep(-0.3, 0.0, d.y));
   float s = max(dot(d, normalize(uSunDir)), 0.0);
   col += uDisc * (smoothstep(0.9994, 0.9998, s) * 10.0
     + pow(s, 24.0) * 0.35 * uGlow
     + pow(s, 4.0) * 0.12 * uGlow);
+  if(d.y>0.014){
+    vec2 p=d.xz / (d.y+0.025) * vec2(1.6,3.8);
+    float cloud=0.0;
+    float weight=0.5;
+    for(int i=0;i<5;i++){
+      cloud+=noise2D(p)*weight;
+      p=mat2(1.7,1.1,-1.1,1.7)*p+15.2;
+      weight*=0.51;
+    }
+    float veil=smoothstep(0.44,0.78,cloud)*smoothstep(0.014,0.23,d.y);
+    col=mix(col, hor*(1.1+cloud*0.55)+uDisc*pow(s,6.0)*uGlow*0.32,veil*0.68);
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -201,6 +232,7 @@ function makeDomeMaterial() {
     uniforms: {
       uTop: { value: new THREE.Color() },
       uHorizon: { value: new THREE.Color() },
+      uAway: { value: new THREE.Color() },
       uBottom: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uDisc: { value: new THREE.Color() },
@@ -219,6 +251,7 @@ type DomeUniforms = ReturnType<typeof makeDomeMaterial>["uniforms"];
 function setDome(u: DomeUniforms, env: EnvState): void {
   (u.uTop!.value as THREE.Color).copy(env.top);
   (u.uHorizon!.value as THREE.Color).copy(env.horizon);
+  (u.uAway!.value as THREE.Color).copy(env.away);
   (u.uBottom!.value as THREE.Color).copy(env.bottom);
   (u.uSunDir!.value as THREE.Vector3).copy(env.sunDir);
   (u.uDisc!.value as THREE.Color).copy(env.disc);
@@ -236,7 +269,7 @@ export interface Sky {
   /** 与时刻 t 最接近的环境反射贴图 */
   envMap(t: number): THREE.Texture;
   /** 天穹和星空跟着相机走 */
-  follow(camera: THREE.Camera): void;
+  follow(camera: THREE.Object3D): void;
   dispose(): void;
 }
 
@@ -307,7 +340,7 @@ export function createSky(renderer: THREE.WebGLRenderer): Sky {
       setDome(domeMat.uniforms, env);
       sun.color.copy(env.sunColor);
       sun.intensity = env.sunIntensity;
-      sun.position.copy(env.sunDir).multiplyScalar(2000);
+      sun.position.copy(env.sunDir).multiplyScalar(2000).add(sun.target.position);
       hemi.color.copy(env.hemiSky);
       hemi.groundColor.copy(env.hemiGround);
       hemi.intensity = env.hemiIntensity;

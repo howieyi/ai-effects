@@ -1,0 +1,70 @@
+[data-figure] {
+  max-width: 740px;
+  margin: 2em auto;
+  background: #0a1623;
+  border: 1px solid #263d50;
+  border-radius: 16px;
+  color: #e4f4ff;
+  overflow: hidden;
+  font:
+    500 clamp(14px, 2vw, 16px)/1.6 system-ui,
+    sans-serif;
+}
+[data-figure] .fig-title,
+[data-figure] label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 16px 5%;
+}
+[data-figure] .fig-title small {
+  font-size: 12px;
+  color: #8fc3e1;
+  letter-spacing: 1px;
+}
+[data-figure] svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2;
+  stroke: none;
+  background:
+    linear-gradient(#81d1ff0b 1px, transparent 1px),
+    linear-gradient(90deg, #81d1ff0b 1px, transparent 1px), #07111e;
+  background-size: 5% 10%;
+}
+[data-figure] text {
+  font:
+    500 21px system-ui,
+    sans-serif;
+}
+[data-figure] label {
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 0;
+}
+[data-figure] output {
+  color: #80d6ff;
+}
+[data-figure] label strong {
+  color: #ff995f;
+  font-size: inherit;
+}
+[data-figure] input[type="range"] {
+  width: 100%;
+  margin: 0;
+  height: 34px;
+  cursor: pointer;
+  accent-color: #ff844e;
+}
+[data-figure] .fig-hint {
+  padding: 0 5% 18px;
+  color: #afc7d8;
+  font-size: 14px;
+  line-height: 1.8;
+}
+[data-figure] .fig-hint a {
+  color: #91d8ff;
+  white-space: nowrap;
+}

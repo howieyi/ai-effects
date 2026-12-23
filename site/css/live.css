@@ -1,0 +1,32 @@
+/* The embedded scenes are passive. Controls stay available in the full app. */
+[data-demo="drinks"] main > :not(canvas, .poster, [role="alert"]),
+[data-demo="swayline"]
+  :is(.sway-header, .sway-customise-btn, .sway-footer-meta),
+[data-demo="pearl"] .expand {
+  display: none;
+}
+[data-demo="drinks"] main {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--tint) 74%, white),
+    var(--bg) 65%
+  );
+  transition: background-color 0.45s;
+}
+[data-demo="drinks"] .poster {
+  color: var(--tint);
+  opacity: 0.8;
+  font-size: min(23vw, 33vh);
+  bottom: 41%;
+}
+[data-demo="drinks"] canvas {
+  transform: translateY(-10%) scale(1.25);
+}
+@media (max-aspect-ratio: 1) {
+  [data-demo="drinks"] .poster {
+    bottom: 67%;
+  }
+  [data-demo="drinks"] canvas {
+    transform: translateY(-5%) scale(1.24);
+  }
+}

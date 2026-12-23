@@ -1,0 +1,53 @@
+<section id="setup">
+  <div>
+    <div class="overline">实作项目　/　退货客服</div>
+    <h2>第一次写代码？从这里开始</h2>
+    <p>
+      先在网页上把订单号从 O-17 改成
+      O-23，看看客服读到什么。学到最后，你能让它查政策、请求确认、提交工单，处理重复请求。
+    </p>
+    <div class="files">
+      <a href="learn/api-call/#code">直接写第一行 →</a
+      ><a href="agent-kit.zip" download>下载 36 步项目包 ↓</a>
+    </div>
+  </div>
+  <div>
+    <details open>
+      <summary>01　先在网页跑通</summary>
+      <p>
+        每课点「动手写代码」，先按运行，再按提示改一处。深色框里的文字可以直接编辑。JavaScript
+        是我们使用的编程语言。浏览器已能执行它，练习无需安装工具或申请密钥。
+      </p>
+    </details>
+    <details>
+      <summary>02　在自己的电脑上接着做</summary>
+      <p>
+        下载项目包并解压。安装 <a href="https://nodejs.org/">Node.js</a>（选择
+        LTS，20 或更高版本），它能在浏览器外运行 JavaScript。进入有 01.js
+        的文件夹。Windows 在地址栏输入 cmd 并回车，Mac 在 Finder
+        右击文件夹，选择在文件夹位置新建终端。逐行输入，每行按回车。
+      </p>
+      <pre>
+node -v
+node practice.mjs 01</pre>
+      <p>
+        先看到版本号，然后是 {"id":"O-17"}。用文本编辑器打开
+        01.js，修改保存后重复第二行。第 2 课把命令末尾换成 02。分界线「//
+        试运行」上方的函数会自动带到后续课程。若只下载单节文件，在保存位置运行
+        node step-01.mjs，把 01 换成课号。
+      </p>
+    </details>
+    <details>
+      <summary>03　验收你写的客服</summary>
+      <p>
+        在项目目录运行下面的命令。按回车使用默认订单，再输入“确认”，应得到
+        T-001。重新运行改输“取消”，工单数应为 0。
+      </p>
+      <pre>node start.mjs</pre>
+      <p>
+        模型、MCP
+        消息和业务系统均为教学模拟。项目包中的入门指南还提供一个可选的真实模型只读查询步骤，需另行配置密钥，可能计费。
+      </p>
+    </details>
+  </div>
+</section>

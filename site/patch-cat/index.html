@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>补丁猫 · 网页体验</title>
+    <link rel="stylesheet" href="cat.css" />
+  </head>
+  <body>
+    <main>
+      <section class="desk" aria-label="补丁猫互动桌面">
+        <div class="sky" aria-hidden="true"><i>✳</i>PATCH CAT<i>✳</i></div>
+        <div class="window" aria-hidden="true">
+          <div><i></i><i></i><i></i><span>补丁的工作台</span></div>
+          <b></b><b></b><b></b>
+        </div>
+        <div
+          id="cat"
+          role="button"
+          tabindex="0"
+          aria-label="摸摸补丁，按方向键移动"
+        >
+          <canvas width="360" height="285"></canvas>
+        </div>
+        <svg id="toy" viewBox="0 0 54 72" aria-hidden="true">
+          <path
+            d="M4 5L7 60 20 47 32 67 44 60 32 40 50 37Z"
+            fill="#292439"
+            stroke="#fff"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <div class="label">PATCH OS　/　补丁猫</div>
+      </section>
+      <section class="controls">
+        <div class="actions" aria-label="选择动作">
+          <button data-mode="pet">摸摸头</button
+          ><button data-mode="walk">散步</button
+          ><button data-mode="jump">扑箭头</button
+          ><button data-mode="sleep">打盹</button
+          ><button id="sound" aria-pressed="false">声音关</button>
+        </div>
+        <p id="hint" role="status">
+          点击猫脸摸头，拖动换位置，点空白处让它跳过去。
+        </p>
+        <nav>
+          <a href="boards/">早期互动分镜 →</a
+          ><a href="../../knowledge/patch-cat/" target="_top">跳跃原理 ↗</a
+          ><button id="guide">Mac 版与源码 ↓</button>
+        </nav>
+      </section>
+    </main>
+    <dialog aria-labelledby="guide-title">
+      <form method="dialog"><button aria-label="关闭">×</button></form>
+      <small>SWIFT　/　APPKIT</small>
+      <h1 id="guide-title">把补丁带到 Mac 桌面</h1>
+      <p>
+        网页用原版绘图代码导出的动作帧演示。原生版能沿 Dock
+        散步，趴在窗口上打盹，还会拍走自己画的文件夹。玩具箭头和文件夹不会影响系统指针或真实文件。
+      </p>
+      <a class="download" href="../../patch-cat.zip" download
+        >下载 macOS 源码包 ↓</a
+      >
+      <p>
+        需要 macOS 和 Swift 命令行工具。解压后进入 patch-cat
+        文件夹，打开终端依次运行以下命令。
+      </p>
+      <pre>
+bash mac/build.sh
+open dist/PatchCat.app</pre>
+      <p>
+        这是本地编译、临时签名的桌面原型。点菜单栏爪印退出。重新编译前请先退出旧版本。
+      </p>
+      <p>
+        猫叫声来自 skymary 的
+        <a
+          href="https://freesound.org/people/skymary/packs/23183/"
+          target="_blank"
+          rel="noopener"
+          >Cat 录音包</a
+        >，采用 CC0 1.0。
+      </p>
+    </dialog>
+    <script type="module" src="cat.js"></script>
+  </body>
+</html>

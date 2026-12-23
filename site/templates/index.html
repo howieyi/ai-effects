@@ -1,0 +1,51 @@
+<section class="hero">
+  <div class="intro">
+    <div class="overline"><i></i> AI AGENT ENGINEER</div>
+    <h1>你好，我是 <b>kim</b><span>.</span></h1>
+    <p>
+      我开发 AI Agent，也用代码模拟光、运动和人的感知。<br />你可以在这里写一个智能体，或动手做一场实验。
+    </p>
+    <div class="actions">
+      <a class="primary" href="agent.html"
+        >从零学 Agent
+        <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg
+      ></a>
+      <a href="gallery.html"
+        ><svg viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" /></svg>体验作品</a
+      >
+    </div>
+  </div>
+  <div class="visual">
+    <canvas
+      tabindex="0"
+      id="sculpture"
+      aria-label="三维环面结，用方向键或拖动旋转"
+    ></canvas>
+    <div class="drag-note">拖动旋转</div>
+    <div class="legend">
+      <button id="form-prev" aria-label="上一种造型">
+        <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+      </button>
+      <span id="form-name" aria-live="polite">01 / 环面结</span>
+      <button id="form-next" aria-label="下一种造型">
+        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+      </button>
+      <button id="motion" aria-label="暂停动画">
+        <svg viewBox="0 0 24 24">
+          <path d="M8 5v14M16 5v14" />
+          <path d="M6 4 19 12 6 20Z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</section>
+<nav class="paths" aria-label="站内导览"><!--PATHS--></nav>
+<section class="collection picks">
+  <div class="section-head">
+    <h2>精选内容</h2>
+    <div class="categories"><!--TABS--></div>
+  </div>
+  <div class="tiles"><!--FEATURED--></div>
+  <a class="more" href="archive.html">查看全部内容 <span>↗</span></a>
+</section>
+<script type="module" src="js/sculpture.js"></script>

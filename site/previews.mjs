@@ -43,8 +43,11 @@ export async function buildPreview(work, root, dist) {
   const html = await readFile(path, "utf8");
   const script = `<link rel="stylesheet" href="../../css/live.css"><script type="module">
     import { choreograph } from "../../js/choreography.js";
-    document.body.dataset.demo = ${JSON.stringify(work.slug)};
-    choreograph(${JSON.stringify(work.slug)});
+    const slug = ${JSON.stringify(work.slug)};
+    if (slug !== "coaster" || new URLSearchParams(location.search).has("preview")) {
+      document.body.dataset.demo = slug;
+      choreograph(slug);
+    }
   </script>`;
   await writeFile(path, html.replace("</body>", script + "</body>"));
 }

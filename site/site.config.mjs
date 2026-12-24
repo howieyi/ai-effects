@@ -13,10 +13,10 @@ export const navigation = [
 ];
 // The first six available entries appear on the homepage.
 export const featured = [
+  "gallery.html#work-coaster",
   "learn/api-call/",
-  "gallery.html#work-patch-cat",
+  "gallery.html#work-patch-lamb",
   "posts/soda-refraction/",
-  "gallery.html#work-pearl",
+  "gallery.html#work-patch-cat",
   "learn/landmarks/",
-  "posts/patch-cat-stride/",
 ];

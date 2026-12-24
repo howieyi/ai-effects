@@ -2,6 +2,7 @@
 // 用法：node build.mjs
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { localWork } from "./local-works.mjs";
 import { buildPatchCat } from "./patch-cat.mjs";
 import { buildPreview } from "./previews.mjs";
 import { buildHub, nav } from "./hub.mjs";
@@ -53,7 +54,7 @@ function card(work, index) {
           <a href="works/${esc(work.slug)}/">进入体验 ${ARROW}</a>
           ${article ? `<a href="knowledge/${article.slug}/">科学原理 ${ARROW}</a>` : ""}
           <a href="${esc(work.repo)}" ${work.downloadSource ? "download" : 'target="_blank" rel="noopener"'}>${work.downloadSource ? "下载源码 ↓" : "源码 " + ARROW}</a>
-          <a href="${esc(work.readme)}" target="_blank" rel="noopener">${work.downloadSource ? "Mac 运行指南" : "README"} ${ARROW}</a>
+          <a href="${esc(work.readme)}" target="_blank" rel="noopener">${esc(work.guideLabel ?? (work.downloadSource ? "Mac 运行指南" : "README"))} ${ARROW}</a>
         </nav>
       </div>
     </template>
@@ -96,7 +97,8 @@ await writeFile(`${DIST}gallery.html`, indexHtml);
 const workTpl = await readFile(`${ROOT}templates/work.html`, "utf8");
 for (const work of works) {
   if (work.app === "patch-cat") await buildPatchCat(ROOT, DIST);
-  else if (work.app) await buildPreview(work, ROOT, DIST);
+  else if (work.app && work.app !== "patch-lamb") await buildPreview(work, ROOT, DIST);
+  if (["coaster","patch-lamb"].includes(work.app)) await localWork(ROOT,DIST,work.slug);
   const fromWork = (path) =>
     /^https?:\/\//.test(path) ? path : "../../" + path;
   const dir = `${DIST}works/${work.slug}/`;

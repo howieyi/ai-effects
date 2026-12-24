@@ -115,7 +115,7 @@ main {
 .window b:last-child {
   width: 28%;
 }
-#cat {
+#cat, #lamb {
   position: absolute;
   top: 0;
   left: 0;
@@ -125,7 +125,7 @@ main {
   touch-action: none;
   z-index: 1;
 }
-#cat:active {
+#cat:active, #lamb:active {
   cursor: grabbing;
 }
 canvas {

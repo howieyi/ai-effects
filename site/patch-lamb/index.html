@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>棉花羊 · 网页体验</title>
+    <link rel="stylesheet" href="pet.css" />
+    <style>
+      .desk {
+        background:
+          radial-gradient(#20493426 1px, transparent 1.5px) 50% 50%/20px 20px,
+          linear-gradient(135deg, #d5f8c9, #80c89e);
+      }
+      .window b {
+        background: #9bd2ae;
+      }
+      .sky {
+        text-shadow: 0 0.035em #54866b;
+        font-size: min(10vw, 14vh);
+      }
+      .sky i {
+        color: #ffbf65;
+      }
+      .actions button[aria-pressed="true"] {
+        background: #9be0c3;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="desk" aria-label="棉花羊互动桌面">
+        <div class="sky" aria-hidden="true"><i>✳</i>PATCH LAMB<i>✳</i></div>
+        <div class="window" aria-hidden="true">
+          <div><i></i><i></i><i></i><span>棉花的工作台</span></div>
+          <b></b><b></b><b></b>
+        </div>
+        <div
+          id="lamb"
+          role="button"
+          tabindex="0"
+          aria-label="摸摸棉花，按左右键移动"
+        >
+          <canvas width="360" height="285"></canvas>
+        </div>
+        <div class="label">PATCH OS　/　棉花羊</div>
+      </section>
+      <section class="controls">
+        <div class="actions" aria-label="选择动作">
+          <button data-mode="pet">摸摸头</button
+          ><button data-mode="walk">散步</button
+          ><button data-mode="feed">喂草</button
+          ><button data-mode="sleep">打盹</button
+          ><button id="sound" aria-pressed="false">声音关</button>
+        </div>
+        <p id="hint" role="status">
+          点击羊脸摸头，拖动换位置，点窗台让它走过去。
+        </p>
+        <nav>
+          <a href="../../knowledge/patch-lamb/" target="_top">步态原理 ↗</a
+          ><button id="guide">Mac 版与源码 ↓</button>
+        </nav>
+      </section>
+    </main>
+    <dialog aria-labelledby="guide-title">
+      <form method="dialog"><button aria-label="关闭">×</button></form>
+      <small>SWIFT　/　APPKIT</small>
+      <h1 id="guide-title">把棉花带到 Mac 桌面</h1>
+      <p>
+        网页用原版绘图代码导出的动作帧演示。原生版能沿 Dock
+        散步，趴在窗口上打盹，还会用头推道具文件夹。它不会移动真实文件。
+      </p>
+      <a class="download" href="../../patch-lamb.zip" download
+        >下载 macOS 源码包 ↓</a
+      >
+      <p>
+        需要 macOS 和 Swift 命令行工具。解压后进入 patch-lamb
+        文件夹，打开终端依次运行以下命令。
+      </p>
+      <pre>
+bash mac/build.sh
+open dist/PatchLamb.app</pre>
+      <p>
+        这是本地编译、临时签名的桌面原型。点菜单栏小羊图标退出。重新编译前请先退出旧版本。
+      </p>
+    </dialog>
+    <script type="module" src="lamb.js"></script>
+  </body>
+</html>

@@ -12,6 +12,79 @@ const dot = (x, y, r, color = hot) =>
 const rad = Math.PI / 180;
 
 const lessons = {
+  coaster: {
+    title: "落差翻倍，速度会翻倍吗？",
+    label: "下降高度",
+    range: [0, 90, 1, 40],
+    unit: " 米",
+    hint: "从静止出发，忽略阻力。蓝色为剩余势能，橙色为动能，满条相当于每千克 882.9 焦耳。",
+    source: "../../learn/pendulum/",
+    draw(h) {
+      const x = 65 + (460 * Math.acos(1 - h / 45)) / Math.PI,
+        y = 48 + 1.78 * h;
+      return [
+        Math.sqrt(2 * 9.81 * h * 12.96).toFixed(1) + " km/h",
+        '<polyline points="' +
+          Array.from(
+            { length: 101 },
+            (_, i) =>
+              65 +
+              4.6 * i +
+              "," +
+              (48 + 1.78 * 45 * (1 - Math.cos((Math.PI * i) / 100))),
+          ).join(" ") +
+          '" fill="none" stroke="#677989" stroke-width="5"/>' +
+          line(65, 48, 525, 48, ice, "5 6") +
+          line(x, 48, x, y, ice, "4 4") +
+          dot(x, y, 9) +
+          text(148, 28, "静止出发") +
+          text(494, 186, "坡底") +
+          '<rect x="65" y="240" width="460" height="12" rx="4" fill="' +
+          ice +
+          '"/><rect x="65" y="240" width="' +
+          (460 * h) / 90 +
+          '" height="12" rx="4" fill="' +
+          hot +
+          '"/>' +
+          text(150, 282, "动能 " + Math.round(9.81 * h) + " J/kg", hot) +
+          text(435, 282, "势能 " + Math.round(9.81 * (90 - h)) + " J/kg", ice),
+      ];
+    },
+  },
+  "patch-lamb": {
+    title: "一只蹄子走完一步",
+    label: "步态进度",
+    range: [0, 100, 0.5, 50],
+    unit: "%",
+    hint: "蓝点随身体前进。橙点在前 63% 的时间踩住左侧脚印，随后抬起并落在下一枚脚印上。",
+    source: "../../learn/coordinates/",
+    draw(percent) {
+      const t = percent / 100,
+        s = Math.max(0, (t - 0.63) / 0.37);
+      const path = s ** 3 * (10 - 15 * s + 6 * s * s),
+        lift = 8 * Math.sin(Math.PI * s) ** 2;
+      const hip = 144 + 312 * (t - 0.315),
+        hoof = 144 + 312 * path,
+        y = 222 - 6 * lift;
+      return [
+        (t <= 0.63 ? "支撑" : t === 1 ? "落地" : "前摆") +
+          " · 抬高 " +
+          lift.toFixed(1) +
+          " 点",
+        line(30, 222, 570, 222, pale) +
+          line(hip, 84, hip, 222, ice, "5 6") +
+          line(hip, 84, hoof, y, pale) +
+          line(119, 229, 169, 229, hot) +
+          line(431, 229, 481, 229, hot) +
+          dot(hip, 84, 11, ice) +
+          dot(hoof, y, 10) +
+          text(hip, 53, "腿根", ice) +
+          text(144, 264, "起点") +
+          text(456, 264, "下个脚印") +
+          text(300, 264, "52 点", hot),
+      ];
+    },
+  },
   "patch-cat": {
     title: "跳得高，就一定抓得到吗？",
     label: "上方净空",

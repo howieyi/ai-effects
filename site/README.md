@@ -9,6 +9,12 @@ python3 -m http.server 8315 --bind 127.0.0.1 --directory site/dist
 
 部署时发布完整的 `site/dist`，包括 `live` 下的模型和脚本。构建会重建此目录。
 
+## 云脊和棉花羊
+
+- [云脊过山车](http://127.0.0.1:8315/works/coaster/)在展厅静音自动演示，进入作品后手动发车。按 1–4 切换场景。预览专用参数为 `?preview&scene=fuji`，完整体验保留控制栏和音效。配套[落差与速度案例](knowledge/coaster.md)。
+- [棉花羊](http://127.0.0.1:8315/works/patch-lamb/)支持摸头、喂草、散步、打盹和拖动。动作图集由原生版导出，更新方式见 [main.swift](patch-lamb/main.swift)。配套[步态案例](knowledge/patch-lamb.md)。
+- `local-works.mjs` 生成独立下载包。过山车包包含独立 TypeScript 配置，在解压目录安装依赖后运行 `pnpm dev`。棉花羊包包含桌面源码，解压后运行 `bash mac/build.sh`。站点不分发本机签名的应用。
+
 ## 补丁猫的两个入口
 
 启动本站后，在[作品展厅](http://127.0.0.1:8315/gallery.html#work-patch-cat)选择补丁猫，进入[作品页](http://127.0.0.1:8315/works/patch-cat/)。网页体验可以摸头、拖动、散步、打盹和扑箭头，也可切换到早期四格分镜。要让猫在桌面上散步、追逐指针或跳到其他应用的窗沿，请按页面上的 macOS 说明下载源码包，在本机编译。仓库用户也可以直接运行 `pnpm dev:cat`，详见[桌面版指南](../apps/patch-cat/README.md)。

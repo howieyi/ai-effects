@@ -10,6 +10,19 @@ export function choreograph(slug) {
 
   function step() {
     switch (slug) {
+      case "coaster": {
+        const play = document.querySelector("#play");
+        if (!play?.onclick || document.hidden) break;
+        document.querySelector("#sound").click();
+        play.click();
+        const seek = document.querySelector("#seek");
+        function replay() {
+          if (!document.hidden && seek.valueAsNumber >= Number(seek.max) - 0.01) play.click();
+          timer = setTimeout(replay, 500);
+        }
+        replay();
+        return;
+      }
       case "drinks":
         if (!document.querySelector("main canvas")) break;
         window.dispatchEvent(

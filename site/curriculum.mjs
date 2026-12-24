@@ -6,8 +6,8 @@ export const chapters = [
     "坐标与空间",
     "怎样告诉电脑，一个点在哪里？",
     [
-      ["coordinates", "airdraw", "pearl", "patch-cat"],
-      ["vectors", "swayline", "airdraw", "patch-cat"],
+      ["coordinates", "airdraw", "pearl", "patch-cat", "patch-lamb"],
+      ["vectors", "swayline", "airdraw", "patch-cat", "coaster"],
       ["angles", "swayline", "koma"],
       ["projection", "pearl", "koma"],
     ],
@@ -17,8 +17,8 @@ export const chapters = [
     "运动与波",
     "从秋千的往返到水面的起伏。",
     [
-      ["oscillation", "swayline"],
-      ["pendulum", "swayline"],
+      ["oscillation", "swayline", "patch-lamb"],
+      ["pendulum", "swayline", "coaster"],
       ["damping", "koma", "drinks"],
       ["waves", "drinks"],
     ],
@@ -50,7 +50,7 @@ export const chapters = [
     "计算机视觉",
     "从一连串照片里，找出移动的指尖。",
     [
-      ["sampling", "airdraw", "patch-cat"],
+      ["sampling", "airdraw", "patch-cat", "coaster"],
       ["landmarks", "airdraw"],
       ["tracking", "airdraw"],
       ["smoothing", "airdraw"],

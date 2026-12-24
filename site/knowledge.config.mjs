@@ -1,6 +1,24 @@
 // Each slug resolves to a Markdown file in knowledge/. A linked work and interactive figure are optional.
 export default [
   {
+    slug: "coaster",
+    work: "coaster",
+    figure: "coaster",
+    wrapBefore: ["为什么"],
+    topic: "经典力学",
+    summary:
+      "从坡顶一路滑到湖面，看看落差、动力发射与阻力如何改变车速。",
+  },
+  {
+    slug: "patch-lamb",
+    work: "patch-lamb",
+    figure: "patch-lamb",
+    wrapBefore: ["蹄子"],
+    topic: "运动与交互",
+    summary:
+      "把羊身和蹄子放在两个坐标系里，试着让落地的蹄子始终踩在同一点。",
+  },
+  {
     slug: "patch-cat",
     work: "patch-cat",
     figure: "patch-cat",

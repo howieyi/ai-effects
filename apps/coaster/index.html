@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>云脊 · RIDGELINE | 世界风景过山车</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #102737;
+        color: white;
+        font-family: Arial, 'PingFang SC', sans-serif;
+        user-select: none;
+      }
+      canvas,
+      main {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      canvas {
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      main {
+        --edge: clamp(16px, 3.4vw, 60px);
+        padding: var(--edge);
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: linear-gradient(#02172566, transparent 23%, transparent 68%, #04101bd6);
+        transition: opacity 0.45s;
+      }
+      header,
+      footer,
+      nav,
+      button,
+      section {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      nav {
+        gap: 9px;
+      }
+      section {
+        gap: 12px;
+      }
+      strong {
+        font-size: 17px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        font-style: italic;
+      }
+      small {
+        display: block;
+        font-size: 11px;
+        letter-spacing: 4px;
+        margin-top: 4px;
+      }
+      button {
+        cursor: pointer;
+        pointer-events: auto;
+        border-radius: 100%;
+        border: 1px solid #ffffff55;
+        background: #081f2c77;
+        color: inherit;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        backdrop-filter: blur(9px);
+      }
+      button:hover {
+        background: #163849;
+      }
+      svg {
+        height: 21px;
+        width: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+      section svg {
+        width: 53px;
+        height: 42px;
+        stroke-width: 3;
+      }
+      #play {
+        border: 0;
+        border-radius: 34px;
+        width: 172px;
+        height: 56px;
+        background: #ff571e;
+        gap: 10px;
+        font-size: 17px;
+        font-weight: bold;
+        letter-spacing: 2px;
+        box-shadow: 0 6px 24px #5017004a;
+      }
+      #play:hover {
+        background: #ff723b;
+      }
+      footer {
+        position: relative;
+      }
+      article {
+        width: 26%;
+        font-size: 12px;
+        letter-spacing: 2px;
+        text-shadow: 0 1px 8px #102232;
+      }
+      article:last-child {
+        text-align: right;
+      }
+      b {
+        font-size: clamp(30px, 4vw, 60px);
+        font-style: italic;
+        letter-spacing: -2px;
+        font-variant-numeric: tabular-nums;
+      }
+      em {
+        font: 700 12px Arial;
+        letter-spacing: 1px;
+        margin-left: 8px;
+      }
+      #seek {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 17px;
+        opacity: 0;
+        margin: 0;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      #timeline {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: #ffffff29;
+      }
+      #progress {
+        width: 0;
+        height: 100%;
+        background: #ff642e;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #102737;
+        letter-spacing: 4px;
+      }
+      .idle main {
+        opacity: 0;
+      }
+      .idle canvas {
+        cursor: none;
+      }
+      .place {
+        position: relative;
+        display: flex;
+        align-items: center;
+        border-radius: 24px;
+        background: #081f2c91;
+        backdrop-filter: blur(9px);
+        border: 1px solid #ffffff55;
+        pointer-events: auto;
+      }
+      .place:hover {
+        background: #163849;
+      }
+      .place svg {
+        position: absolute;
+        left: 14px;
+        width: 17px;
+        pointer-events: none;
+      }
+      .place svg:last-child {
+        left: auto;
+        right: 12px;
+        width: 15px;
+      }
+      select {
+        appearance: none;
+        background: none;
+        color: white;
+        font-family: inherit;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 0 34px 0 39px;
+        height: 42px;
+        cursor: pointer;
+        border: 0;
+        border-radius: inherit;
+        text-align: center;
+      }
+      option {
+        color: #132932;
+        background: #fff;
+      }
+      .idle .place,
+      .idle button {
+        pointer-events: none;
+      }
+      @media (max-width: 620px) {
+        .place {
+          position: absolute;
+          right: var(--edge);
+          top: calc(var(--edge) + 55px);
+        }
+        .place select {
+          height: 34px;
+          font-size: 12px;
+          padding: 0 29px 0 32px;
+        }
+        .place svg {
+          width: 14px;
+          left: 10px;
+        }
+        .place svg:last-child {
+          right: 8px;
+        }
+        strong {
+          font-size: 12px;
+          letter-spacing: 1px;
+        }
+        small {
+          font-size: 9px;
+          letter-spacing: 2px;
+        }
+        section {
+          gap: 6px;
+        }
+        section svg {
+          width: 33px;
+        }
+        button {
+          width: 36px;
+          height: 36px;
+        }
+        nav {
+          gap: 6px;
+        }
+        #play {
+          width: 130px;
+          height: 46px;
+          font-size: 15px;
+          gap: 5px;
+        }
+        em {
+          font-size: 9px;
+          margin-left: 4px;
+        }
+        article {
+          font-size: 10px;
+          letter-spacing: 1px;
+        }
+        footer {
+          padding-bottom: 15px;
+        }
+        header {
+          padding-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <main>
+      <header>
+        <section>
+          <svg viewBox="0 0 56 40"><path d="M2 34 22 5l10 15 6-9 16 23H13l9-13 5 7 5-8" /></svg>
+          <div><strong>RIDGELINE</strong><small>云脊 · 过山车</small></div>
+        </section>
+        <nav>
+          <label class="place">
+            <svg viewBox="0 0 24 24">
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.7" />
+            </svg>
+            <select id="place" aria-label="切换风景" title="切换风景（1–4）"></select>
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+          </label>
+          <button id="reset" title="回到坡顶 R" aria-label="回到坡顶">
+            <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></svg>
+          </button>
+          <button id="sound" title="声音 M" aria-label="声音">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-5v16l-5-5H3Z" />
+              <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+            </svg>
+          </button>
+          <button id="full" title="全屏 F" aria-label="全屏">
+            <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" /></svg>
+          </button>
+        </nav>
+      </header>
+      <footer>
+        <article>当前速度<br /><b id="speed">0</b><em>KM/H</em></article>
+        <button id="play" title="空格键开始或暂停">
+          <svg viewBox="0 0 24 24" style="fill: currentColor"><path id="icon" d="M6 4 20 12 6 20Z" /></svg
+          ><span id="label">开始乘坐</span>
+        </button>
+        <article>离水高度<br /><b id="height">94</b><em>M</em></article>
+      </footer>
+      <div id="timeline">
+        <div id="progress"></div>
+        <input type="range" id="seek" min="0" step="0.05" aria-label="乘坐进度" />
+      </div>
+    </main>
+    <div id="loading">正在加载风景…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
